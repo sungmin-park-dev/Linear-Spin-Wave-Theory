@@ -1,0 +1,58 @@
+format: 1
+kind: calc
+progress: done
+result: solved
+short: SU3 곱상태와 사슬 변조 검증
+title: SU3 곱상태와 사슬 변조 검증
+date: 2026-10-25
+ended: 2026-10-25
+by: codex
+start:
+  at: 2026-10-25T15:29
+  by: codex
+  query: SU3 곱상태와 사슬 변조 검증 1xL와 2차원 세포의 SU3 최소 에너지 및 고원 여부를 독립 검증
+  hits:
+    - project-q
+    - solver-validation-q
+    - toolkit-q
+    - nnbo-cascade-q
+    - nnbo-chain-degeneracy-finding
+    - nonlinear-q
+    - pitch-finding
+    - stability-hessian-ana
+    - tadpole-finding
+    - tri-s0-q
+  prior:
+    - nnbo-chain-degeneracy-finding
+  adds: 사슬 방향 주기 2 비공선 불안정성과 정확한 국소 단이온 처리 확인
+fields:
+  goal: 1xL와 2차원 세포의 SU3 최소 에너지 및 고원 여부를 독립 검증
+  setup: J1=-1 J3=0.362 또는 0.3704 D=0.212, S=1 벌집 격자
+  criterion: 공선 에너지 유도, 결합과 행렬 감사, bc 세 점의 2x6 및 4x6 직접 최소화와 재현 코드 보고서
+  result: 에너지 함수는 정확하다. 1xL은 사슬 방향 주기3 비공선 상태를 배제한다. J3=.3704에서 주기3 분지는 bc에서 e=-1.27357791229477, M=.337458623이고 ud/u 대비 창 b=.09344332804–.12022845285(B=2.976009–3.829069 T)가 있다. dM/db=.0923648>0이므로 정확한1/3고원은 아니다. 육각형 Ising하한과 affine-energy 논증으로 ud/u 호환 주기세포의 엄밀한1/3고원 부재를 유도했다.
+  interpretation: 유한창은 정확한 국소 단이온 기대값의 canting 비용 감소와 사슬 변조에서 온다. 모멘트길이 감소의 추가이득은 전체의약1.73%. 12x12까지 확인했으나 무한계 정확한 비공선상 경계는미확정.
+run:
+  code: "Library 재현 ZIP: root/su3_direct.py; analytic/branch.py; independent/minimize_su3.py"
+  params:
+    J1: "-1"
+    J3: 0.362,0.3704
+    D: "0.212"
+    g: "2"
+    fields: bc-0.02,bc,bc+0.02
+    cells: 2x6,4x6,3x6,6x6,12x12
+  output: libfile_559db1fb0afc8191a26b03d9c63c345a
+next: 사용자 물리·수학 검토. 무한계 비정합 파수와 Sunny 미반올림 입력의 마지막 자릿수 대조는 별도 미확인 항목.
+integration:
+  at: 2026-10-25T15:56
+  by: codex
+  skip: 사용자가 독립 검증 보고서와 재현 산출물을 요청하여 해당 파일로 제공했다. 이론 정본의 내용 변경과 물리·수학 승인은 요청 범위가 아니므로 수행하지 않았다. 보고서와 ZIP의 영구 참조는 흐름 evidence에 기록했다.
+evidence:
+  - kind: calc
+    title: SU3_honeycomb_verification_2026-10-25.md
+    ref: libfile_8c49cea1553481919f1976733c2608b1
+    section: ④ 수치 검증
+    text: 보고서 ③ 해석적 유도 및 ④ 수치 검증, ⑤ 실행 코드 전문. 2x6·4x6·3x6·6x6·12x12를 대조했다.
+  - kind: other
+    title: SU3_honeycomb_reproducibility_2026-10-25.zip
+    ref: libfile_559db1fb0afc8191a26b03d9c63c345a
+    text: 실행 코드17개와 원래 코드, 모든JSON 및 사이트별CSV. 수치·단위·결합식 교차검사 통과.

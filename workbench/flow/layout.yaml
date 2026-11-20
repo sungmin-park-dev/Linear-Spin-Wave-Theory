@@ -1,0 +1,50 @@
+# 흐름 차트에서 손으로 옮긴 자리 (앱이 씀). rows: 보이는 줄 (중심선 기준 맨 위·맨 아래)과 줄 이름(names), dots: 점 → 칸 (c 열, r 중심선 기준 줄)
+rows:
+  top: -3
+  bottom: 6
+  names:
+    -2: Linear Spin Wave Theory
+dots:
+  project-q: { c: 0, r: -2 }
+  toolkit-q: { c: 0, r: 1 }
+  thermal-hall-q: { c: 1, r: 1 }
+  state-selection-q: { c: 1, r: 2 }
+  onsite-rule-ana: { c: 1, r: -2 }
+  spiral-frame-ana: { c: 1, r: -1 }
+  nlswt-expansion: { c: 1, r: 3 }
+  scope-finding: { c: 1, r: 4 }
+  fhs-kubo-criteria: { c: 2, r: 1 }
+  one-loop-potential: { c: 2, r: 2 }
+  bloch-convention: { c: 2, r: -2 }
+  zc-literature: { c: 2, r: 3 }
+  spiral-harmonics-ana: { c: 2, r: -1 }
+  drafts-check-ana: { c: 3, r: -2 }
+  pg-gap-finding: { c: 3, r: 3 }
+  pre-move-fixes: { c: 4, r: -2 }
+  thermal-m-q: { c: 5, r: -2 }
+  boson-blocks-ana: { c: 5, r: 1 }
+  thermal-m-ana: { c: 6, r: -2 }
+  nlswt-note-ana: { c: 6, r: 3 }
+  stability-hessian-ana: { c: 6, r: 1 }
+  worked-examples-calc: { c: 6, r: 2 }
+  goldstone-m-finding: { c: 7, r: -2 }
+  orbit-refine-calc: { c: 7, r: 1 }
+  pitch-finding: { c: 7, r: 2 }
+  tadpole-finding: { c: 7, r: 3 }
+  tri-s0-q: { c: 7, r: 4 }
+  zero-modes-q: { c: 7, r: 0 }
+  honeycomb-sign-ana: { c: 7, r: 5 }
+  mesh-instability-q: { c: 7, r: -1 }
+  two-magnon-calc: { c: 7, r: 6 }
+  goldstone-points-ana: { c: 8, r: 0 }
+  local-stability-calc: { c: 8, r: -1 }
+  tri-s0-finding: { c: 8, r: 4 }
+  decay-calc: { c: 8, r: 3 }
+  zero-mode-weight: { c: 8, r: -2 }
+  gapless-berry-q: { c: 9, r: 0 }
+  higher-order-ana: { c: 9, r: -1 }
+  spiral-stability-calc: { c: 9, r: -3 }
+  loop-phase-ana: { c: 10, r: 0 }
+  gapped-limit-finding: { c: 11, r: 0 }
+  goldstone-chern-proof-q: { c: 12, r: 0 }
+  materials-q: { c: 0, r: 0 }
