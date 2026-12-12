@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "spin-toolkit: a semiclassical toolkit for two-dimensional spin models"
+type: software
+authors:
+  - family-names: Park
+    given-names: Sung-Min
+version: 0.2.0
+license: MIT
+repository-code: "https://github.com/sungmin-park-dev/Linear-Spin-Wave-Theory"
+keywords:
+  - spin waves
+  - magnons
+  - linear spin-wave theory
+  - condensed matter
