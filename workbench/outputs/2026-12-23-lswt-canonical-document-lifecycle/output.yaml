@@ -1,0 +1,15 @@
+format: 1
+name: lswt-canonical-document-lifecycle.md
+description: 규칙 파일 workbench/rules/lswt-canonical-document-lifecycle.md의 낡은 내용(정본 위치, 옛 폴더 링크, 보관된 문서)을 고친 전문. 아직 규칙 파일에는 적용하지 않았다.
+kind: report
+chat: 2026-12-02-962fb4db
+state: waiting
+created: 2026-12-23T09:16
+versions:
+  - n: 1
+    at: 2026-12-23T09:16
+    by: 2026-12-02-962fb4db
+    title: spin wave theory 노트를 코드와 맞춰보고 싶은데 너 코드도 보고 있어?
+    agent: claude-code
+    size: 14491
+    sha: fdd5ae8a3194
