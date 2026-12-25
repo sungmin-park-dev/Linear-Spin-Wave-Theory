@@ -69,7 +69,8 @@ jobs:
       - name: Answer with Claude
         id: claude
         if: steps.find.outputs.open == 'true'
-        uses: anthropics/claude-code-action/base-action@v1
+        # Pinned to the commit of tag v1 (2026-12-25): this job can push to main.
+        uses: anthropics/claude-code-action/base-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23
         with:
           claude_code_oauth_token: ${{ env.CLEAN_OAUTH_TOKEN }}
           claude_args: >-
