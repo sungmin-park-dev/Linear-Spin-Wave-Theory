@@ -63,6 +63,15 @@ def _deviation_vectors(result) -> np.ndarray:
     return np.concatenate([lowering, raising], axis=0).T
 
 
+def _hamiltonian_scale(result) -> float:
+    """Largest element of the stored ``H(k)``: the energy scale of the calculation.
+
+    ``H(q)`` itself can vanish at a point (a ferromagnet at the zone centre), and
+    an absolute 1 E0 would make the result depend on the choice of E0.
+    """
+    return float(np.max(np.abs(result.hamiltonians), initial=0.0))
+
+
 def _diagonalization_at(result, q: np.ndarray):
     """(H, E, T, zero) at momenta q: stored values on the mesh, otherwise computed.
 
@@ -74,12 +83,13 @@ def _diagonalization_at(result, q: np.ndarray):
 
     q = np.atleast_2d(np.asarray(q, dtype=float))
     H_out, E_out, T_out, zero = [], [], [], []
+    scale = _hamiltonian_scale(result)
     stored = {tuple(np.round(k, 12)): i for i, k in enumerate(result.k_points)}
     settings = result.header.settings
     for qi in q:
         bare = result.hamiltonian_at(qi)[0]
         w = np.linalg.eigvalsh(bare)
-        if w[0] <= settings["zero_mode_tolerance"] * max(np.max(np.abs(w)), 1.0):
+        if w[0] <= settings["zero_mode_tolerance"] * max(np.max(np.abs(w)), scale):
             # A zero mode, also where a regularization lifted it: its weight is the
             # limit of D52, not the value at an arbitrary shift (D64).
             n2 = bare.shape[-1]
@@ -97,7 +107,7 @@ def _diagonalization_at(result, q: np.ndarray):
             continue
         H = result.hamiltonian_at(qi)
         regularization = settings["regularization"]
-        if regularization == "MAGSWT":
+        if regularization == "uniform-shift":
             H = H + result.header.diagnostics["max_regularization_shift"] * np.eye(H.shape[1])
             regularization = "none"
         try:
@@ -262,6 +272,27 @@ def _zero_mode_decision(result, temperature, zero_modes, gapless):
     return bool(gapless), report.to_dict(), unstable
 
 
+def _unstable_momenta(result, q, zero, observable: str) -> np.ndarray:
+    """Which of the momenta flagged ``zero`` have a negative eigenvalue of ``H(q)``, with a warning.
+
+    A negative eigenvalue at any momentum means that the reference state has no
+    harmonic vacuum, so nothing built on that vacuum is defined, at t = 0 as well
+    as at t > 0 (D61, D75, D76). It is not a Goldstone mode.
+    """
+    tolerance = result.header.settings["zero_mode_tolerance"] * _hamiltonian_scale(result)
+    negative = np.zeros(len(q), dtype=bool)
+    for i in np.flatnonzero(zero):
+        w = np.linalg.eigvalsh(result.hamiltonian_at(q[i])[0])
+        negative[i] = w[0] < -tolerance
+    if np.any(negative):
+        first = np.round(q[np.argmax(negative)], 6).tolist()
+        warnings.warn(f"{observable}: H(q) has a negative eigenvalue at {int(negative.sum())} of "
+                      f"{len(q)} momenta (first q={first}): the reference state is unstable (not a "
+                      "Goldstone mode), has no harmonic vacuum, and the whole result is NaN; "
+                      "check the state with local_stability", UserWarning, stacklevel=3)
+    return negative
+
+
 def _ordered_moments(result, t: float, gapless: Optional[bool]) -> np.ndarray:
     """Ordered moments ``S_i - <n_i>(t)`` of the elastic part, (Ns,).
 
@@ -410,6 +441,13 @@ def structure_factor(result, q_points, temperature: float = 0.0,
         ``M_i(q) S_i`` in both the inelastic and the elastic part (used by
         :func:`~spintoolkit.observables.neutron.neutron_intensity`). None
         (default) gives the spin structure factor.
+
+    Notes
+    -----
+    Where ``H(q)`` has a negative eigenvalue at one of the ``q_points`` the
+    reference state is unstable: every weight is NaN, with a warning (D76).
+    An instability at momenta that are not requested is not searched for at
+    ``temperature = 0``; use :func:`~spintoolkit.methods.stability.local_stability`.
     """
     from spintoolkit.methods.lswt.run import require_stationary, require_unaugmented
 
@@ -430,6 +468,9 @@ def structure_factor(result, q_points, temperature: float = 0.0,
     tensors = _check_tensors(moment_tensors, len(q), ns)
     energies, weights, zero = _mode_weights(result, q, t, A, tensors)
     limit = np.zeros(len(q), dtype=bool)
+    negative = _unstable_momenta(result, q, zero, "structure_factor")
+    unstable = unstable or bool(negative.any())
+    zero = zero & ~negative
     for i in np.flatnonzero(zero):
         found = _zero_mode_limit(result, q[i], t, A, None if tensors is None else tensors[i])
         if found is not None:
@@ -555,6 +596,9 @@ def spiral_structure_factor(result, q_points, temperature: float = 0.0,
     for m in (0, 1, -1):
         shifted = q - m * Q
         _, E, T, zero_m = _diagonalization_at(rotating, shifted)
+        negative = _unstable_momenta(rotating, shifted, zero_m, "spiral_structure_factor")
+        unstable = unstable or bool(negative.any())
+        zero_m = zero_m & ~negative
         zero |= zero_m
         phase = np.exp(-1j * m * tau @ Q)
         branch = rotations[m] @ (A * np.r_[phase, phase][None, :])

@@ -6,8 +6,10 @@ lattices. Lattices represent ONLY geometric structure - no magnetic information.
 
 Available lattices:
 - TriangularLattice: Single-atom hexagonal lattice
-- SquareLattice: (TODO)
-- HoneycombLattice: (TODO)
+- SquareLattice, HoneycombLattice
+
+Deprecated: no solver reads these classes. Give the lattice vectors to
+:class:`~spintoolkit.system.model.SpinModel`; removed in 0.3 with the pre-0.2 API.
 """
 
 from .base import AbstractLattice, Neighbor

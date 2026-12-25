@@ -58,7 +58,7 @@ import warnings
 
 import numpy as np
 
-from spintoolkit.definitions.defaults import THERMAL_ZERO_MODE_SLOPE
+from spintoolkit.definitions.defaults import THERMAL_ZERO_MODE_ROUNDING, THERMAL_ZERO_MODE_SLOPE
 from spintoolkit.methods.classical import classical_energy, refine_classical
 from spintoolkit.states.spin_state import SpinState
 from spintoolkit.system.conditions import ExternalConditions
@@ -198,9 +198,14 @@ def magnetization_curve(model: SpinModel, state: SpinState, fields: Sequence[flo
     def field_opens_zero_mode(result, plus, minus):
         """True if the field moves the soft eigenvalues of ``H(k0)`` at a zero mode ``k0``.
 
-        The slope of the sum of the soft eigenvalues (those at or below the
-        candidate tolerance at ``h``) is compared with
-        ``THERMAL_ZERO_MODE_SLOPE``: a gap opened linearly in ``h``.
+        Tested on the sum of the soft eigenvalues (those at or below the
+        candidate tolerance at ``h``): a gap opened linearly in ``h``. The
+        part of the shift odd in the field step counts as soon as it exceeds
+        rounding, because the integral diverges for any non-zero slope; the
+        even part, which a gap quadratic in the step also has (the
+        antiferromagnet at h = 0, where the magnetization stays finite), counts
+        above ``THERMAL_ZERO_MODE_SLOPE`` times the Zeeman energy of the
+        step, the scale of a linear opening (D76).
 
         Then ``d omega / dh`` is finite where ``omega -> 0`` and
         ``n_B d omega/dh ~ t / omega`` is not integrable in two dimensions.
@@ -208,17 +213,20 @@ def magnetization_curve(model: SpinModel, state: SpinState, fields: Sequence[flo
         axis) stays at zero on both sides and gives an integrable term.
         """
         report = scan_zero_modes(result)
-        tolerance = THERMAL_ZERO_MODE_SLOPE * step
+        zeeman = max((float(np.linalg.norm(term.coefficient.T @ e))
+                      for term in model.terms_of_kind("zeeman")), default=0.0)
+        rounding = THERMAL_ZERO_MODE_ROUNDING * report.scale
+        linear = max(THERMAL_ZERO_MODE_SLOPE * zeeman * step, rounding)
         for point in report.candidates:
             eigs = np.linalg.eigvalsh(result.hamiltonian_at(point.k)[0])
             soft = max(1, int(np.sum(eigs <= report.candidate_tolerance * report.scale)))
             base = float(np.sum(eigs[:soft]))
-            for side in (plus, minus):
-                if side is None:
-                    return True
-                shifted = float(np.sum(np.linalg.eigvalsh(side.hamiltonian_at(point.k)[0])[:soft]))
-                if abs(shifted - base) > tolerance:
-                    return True
+            if plus is None or minus is None:
+                return True
+            up, down = (float(np.sum(np.linalg.eigvalsh(side.hamiltonian_at(point.k)[0])[:soft]))
+                        - base for side in (plus, minus))
+            if abs(up - down) / 2 > rounding or abs(up + down) / 2 > linear:
+                return True
         return False
 
     spins = None

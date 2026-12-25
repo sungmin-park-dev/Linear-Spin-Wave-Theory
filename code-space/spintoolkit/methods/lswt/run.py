@@ -14,10 +14,10 @@ every k. A k where the lowest eigenvalue of ``H(k)`` is at most
 at the zone centre, or an instability) raises :class:`LSWTError` naming the k.
 Round-off can make an exact zero mode slightly positive, so a successful
 Cholesky factorization alone is not accepted; use the default shifted
-mesh, which avoids the zone centre, or request ``"MAGSWT"`` or
-``"k-dependent"`` explicitly. The shift applied is always recorded.
-(``"MAGSWT"`` here is the uniform zero-mode shift of the legacy code, not the
-augmented theory below; since D61 it never acts on an unstable state.)
+mesh, which avoids the zone centre, or request ``"uniform-shift"`` or
+``"k-dependent"`` explicitly. The shift applied is always recorded. Since D61
+a regularization never acts on an unstable state. (``"uniform-shift"`` was
+named ``"MAGSWT"`` before 0.2.1, D76; it is not the augmented theory below.)
 
 Augmentation (D62, opt-in): ``augmentation="minimal"`` solves the minimally
 augmented Hamiltonian ``H + mu sum_i a_i^dagger a_i`` of
@@ -41,6 +41,7 @@ import warnings
 
 import numpy as np
 
+from spintoolkit._deprecation import REMOVAL_VERSION
 from spintoolkit.definitions.defaults import (
     LSWT_DEFAULT_MESH, LSWT_STATIONARITY_TOLERANCE, LSWT_ZERO_MODE_TOLERANCE)
 from spintoolkit.methods.classical import classical_energy, stationarity
@@ -54,7 +55,7 @@ from spintoolkit.system.conditions import ExternalConditions
 from spintoolkit.system.geometry import CalculationGeometry
 from spintoolkit.system.model import SpinModel
 
-REGULARIZATIONS = ("none", "MAGSWT", "k-dependent")
+REGULARIZATIONS = ("none", "uniform-shift", "k-dependent")
 
 
 class LSWTError(ValueError):
@@ -191,12 +192,14 @@ class LSWTSettings:
         Unless the set is closed under ``k -> -k`` modulo the magnetic
         reciprocal lattice, only the bands are defined: the zero-point
         energy and the boson numbers are NaN.
-    regularization : {"none", "MAGSWT", "k-dependent"}
+    regularization : {"none", "uniform-shift", "k-dependent"}
         A regularization only lifts zero modes (e.g. a Goldstone mode on the
         mesh). A negative eigenvalue of ``H(k)`` below ``-zero_mode_tolerance *
         max |eig H(k)|`` means the reference state is unstable and raises
         :class:`LSWTError` with any regularization: no energies are reported
-        for an unstable state.
+        for an unstable state. ``"uniform-shift"`` was called ``"MAGSWT"``
+        before 0.2.1; the old name is accepted with a DeprecationWarning
+        until 0.3 (it is not the method MAGSWT of ``augmentation``).
     stationarity_tolerance : float
         Largest relative torque ``max_i |S_i x h_i| / max_i S_i |h_i|``
         accepted without a warning (D68; the sine of the misalignment angle,
@@ -226,6 +229,12 @@ class LSWTSettings:
     augmentation: Optional[Any] = None
 
     def __post_init__(self):
+        if self.regularization == "MAGSWT":
+            warnings.warn("LSWTSettings(regularization='MAGSWT') is deprecated and will be removed "
+                          f"in spintoolkit {REMOVAL_VERSION}; use 'uniform-shift' (the same uniform "
+                          "zero-mode shift; the method MAGSWT is augmentation='minimal')",
+                          DeprecationWarning, stacklevel=3)
+            object.__setattr__(self, "regularization", "uniform-shift")
         if self.regularization not in REGULARIZATIONS:
             raise ValueError(f"regularization must be one of {REGULARIZATIONS}")
         if self.augmentation is not None:
@@ -460,7 +469,7 @@ def _diagonalize(H: np.ndarray, regularization: str, k: np.ndarray, zero_mode_to
             raise LSWTError(
                 f"H(k) has a zero or negative mode at {len(failed)} of {nk} momenta: {where}. "
                 "A zero mode (e.g. Goldstone at the zone centre) needs a mesh that avoids it "
-                "(shift=True) or an explicit regularization ('MAGSWT', 'k-dependent'); "
+                "(shift=True) or an explicit regularization ('uniform-shift', 'k-dependent'); "
                 "a negative eigenvalue means the reference state is unstable.")
         return H, np.array(energies), np.array(vectors), np.zeros(nk), np.zeros(nk, dtype=bool)
     lowest = np.array([np.linalg.eigvalsh(Hk)[[0, -1]] for Hk in H])
@@ -639,15 +648,18 @@ def solve_lswt(model: SpinModel, state: SpinState,
     ratio = boson_numbers / spins
     diagnostics["max_boson_number_per_spin"] = (float(np.max(ratio))
                                                 if np.all(np.isfinite(ratio)) else float("nan"))
-    if np.any(ratio > 1):
+    # The energy per site stays finite and is reported, but <n_i> > S_i means that its
+    # 1/S expansion is not controlled: this flag says so without the warning (D76).
+    diagnostics["boson_numbers_exceed_spin"] = bool(np.any(ratio > 1))
+    if diagnostics["boson_numbers_exceed_spin"]:
         # <n_i> > S_i: the 1/S expansion has broken down for this state; the moment
         # would reverse, so ordered_moments() is NaN there (D64).
         worst = int(np.argmax(ratio))
         warnings.warn(
             f"zero-point boson number <n> = {boson_numbers[worst]:.3g} exceeds the spin "
             f"S = {spins[worst]:.3g} at site {keys[worst]}: the spin-wave expansion about this "
-            "state is not controlled and the ordered moment is NaN; the energy is reported but "
-            "should not be trusted at this order", UserWarning, stacklevel=2)
+            "state is not controlled. The ordered moment is NaN; the energy is reported but not "
+            "controlled (diagnostics['boson_numbers_exceed_spin'])", UserWarning, stacklevel=2)
     header = ResultHeader.build(
         "lswt", model, state, geometry, conditions, settings.as_dict(),
         "energies per site of the model (E0); boson numbers per magnetic site", diagnostics)

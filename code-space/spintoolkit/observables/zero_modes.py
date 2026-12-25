@@ -214,6 +214,21 @@ def _symmetry_axes(model, conditions) -> np.ndarray:
     return vt[np.sum(s > tolerance):].T
 
 
+def broken_symmetry_count(model, state, conditions, tolerance: float = 1e-8) -> int:
+    """Number of continuous spin-rotation symmetries of the model broken by ``state``.
+
+    The rank of the rotations that the symmetry generators apply to the spin
+    directions. Each one is a zero eigenvalue of ``H(k = 0)`` (Goldstone
+    theorem), whether or not the state is classically stationary.
+    """
+    axes = _symmetry_axes(model, conditions)
+    if not axes.size:
+        return 0
+    n = np.array(list(state.directions.values()), dtype=float)
+    moved = np.cross(axes.T[:, None, :], n[None]).reshape(axes.shape[1], -1)
+    return int(np.sum(np.linalg.svd(moved, compute_uv=False) > tolerance))
+
+
 def _symmetry_origin(model, state, conditions) -> Dict[str, Any]:
     """Broken continuous symmetries and classical flat directions at k = 0."""
     from spintoolkit.methods.classical import tangent_expansion

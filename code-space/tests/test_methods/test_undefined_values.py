@@ -32,7 +32,7 @@ def test_harmonic_energy_of_a_landau_instability_is_nan():
 
 def test_regularization_does_not_repair_an_unstable_state():
     ferro = square_heisenberg(J=-1.0)
-    for regularization in ("MAGSWT", "k-dependent"):
+    for regularization in ("uniform-shift", "k-dependent"):
         with pytest.raises(LSWTError, match="negative eigenvalue"):
             solve_lswt(ferro, neel_state(ferro),
                        settings=LSWTSettings(mesh=(4, 4), regularization=regularization))

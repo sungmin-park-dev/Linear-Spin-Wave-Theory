@@ -273,7 +273,7 @@ def test_inputs_that_cannot_give_a_chern_number_are_rejected():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         regularized = solve_lswt(square, neel_state(square), None, settings=LSWTSettings(
-            mesh=(4, 4), shift=False, regularization="MAGSWT"))
+            mesh=(4, 4), shift=False, regularization="uniform-shift"))
     assert np.any(regularized.regularization_shift != 0)
     with pytest.raises(TopologyError, match="regularization"):
         berry_curvature(regularized)

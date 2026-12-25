@@ -180,8 +180,11 @@ def curvature_pair_terms(eval, evec, pDiffHk, num_sl=None, *,
     where ``S_n`` holds the particle-hole terms of ``Omega_n``. Particle pairs
     whose separation is at most ``band_gap_cutoff`` are degenerate within the
     policy and contribute zero (equal weights; a degenerate group gives
-    ``w Tr F``); the sum is then defined for degenerate and crossing bands,
-    unlike the per-band curvature. A particle-hole pair within the cutoff (a
+    ``w Tr F``); the sum is then defined for degenerate bands and at isolated
+    crossings, unlike the per-band curvature. This is a policy, not an
+    identity: for a finite gap ``m`` below the cutoff the dropped term is of
+    order ``1 / m`` on an area ``m^2`` of momentum space, which a mesh cannot
+    sample anyway (D76). A particle-hole pair within the cutoff (a
     zero mode) leaves it undefined.
 
     Returns

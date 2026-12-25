@@ -84,7 +84,7 @@ def test_unstable_state_explicit_vertices_and_magnetic_zone():
     ferro = square_heisenberg(J=-1.0)
     with pytest.raises(LSWTError, match="negative eigenvalue"):     # no regularization repairs it
         solve_lswt(ferro, neel_state(ferro), None,
-                   settings=LSWTSettings(mesh=(2, 2), regularization="MAGSWT"))
+                   settings=LSWTSettings(mesh=(2, 2), regularization="uniform-shift"))
     # Collinear Neel in a field along the moments: H(k) is positive definite at the two
     # explicit momenta but not near the zone centre, so the path there is NaN.
     model = square_heisenberg(J=1.0)

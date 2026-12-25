@@ -97,7 +97,7 @@ def test_line_of_zero_modes_is_flagged():
     """J1-J2 square at J2 = J1/2: the Neel spectrum vanishes on lines, not only at k = 0."""
     model = square_model(J2=0.5)
     state = neel_state(model)
-    result = solve_lswt(model, state, settings=LSWTSettings(regularization="MAGSWT"))
+    result = solve_lswt(model, state, settings=LSWTSettings(regularization="uniform-shift"))
     report = scan_zero_modes(result, model, state)
     off_centre = [c for c in report.candidates
                   if np.linalg.norm(np.mod(c.fractional + 0.5, 1) - 0.5) > 1e-3]
@@ -221,10 +221,10 @@ def test_matches_existing_kelvin_thermodynamics_on_nbcp():
     from spintoolkit.system.brillouin_zone import BrillouinZone
     _, k_points, _ = BrillouinZone(system.to_legacy_dict("Hex_60")["Lattice/BZ setting"],
                                    bz_type="Hex_60").get_full(6)
-    k_data, _ = solver.Ham.solve_k_Hamiltonian(k_points, regularization="MAGSWT")
+    k_data, _ = solver.Ham.solve_k_Hamiltonian(k_points, regularization="uniform-shift")
     legacy = Thermodynamics(solver)
     result = solve_lswt(model, state, conditions,
-                        settings=LSWTSettings(k_points=k_points, regularization="MAGSWT"))
+                        settings=LSWTSettings(k_points=k_points, regularization="uniform-shift"))
     for kelvin in (0.5, 2.0):
         t = kelvin * K_BOLTZMANN_MEV
         new = thermal_quantities(result, [t])

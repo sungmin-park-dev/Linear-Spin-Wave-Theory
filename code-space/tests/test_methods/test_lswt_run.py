@@ -80,7 +80,7 @@ def test_reproduces_existing_lswt_hamiltonian(cell, family):
     old_H, _ = legacy.Ham.Quadratic_Bose_Hamiltonian(k_points, angles=system.get_angles_flat())
     new_H = QuadraticBoseHamiltonian(model, state, conditions).at(k_points)
     np.testing.assert_allclose(np.asarray(new_H), np.asarray(old_H), rtol=0, atol=1e-13)
-    settings = LSWTSettings(k_points=k_points, regularization="MAGSWT")
+    settings = LSWTSettings(k_points=k_points, regularization="uniform-shift")
     if min(np.linalg.eigvalsh(Hk)[0] for Hk in new_H) < 0:
         with pytest.raises(LSWTError, match="unstable"):
             solve_lswt(model, state, conditions, settings=settings)
@@ -117,9 +117,9 @@ def test_zone_centre_zero_mode_is_reported():
     with pytest.raises(LSWTError, match="zero or negative mode"):
         solve_lswt(model, neel_state(model), settings=LSWTSettings(mesh=(4, 4), shift=False))
     result = solve_lswt(model, neel_state(model),
-                        settings=LSWTSettings(mesh=(4, 4), shift=False, regularization="MAGSWT"))
+                        settings=LSWTSettings(mesh=(4, 4), shift=False, regularization="uniform-shift"))
     assert result.header.diagnostics["max_regularization_shift"] >= 1e-9
-    assert result.header.settings["regularization"] == "MAGSWT"
+    assert result.header.settings["regularization"] == "uniform-shift"
 
 
 def test_stored_eigenvectors_are_paraunitary_and_diagonalize_h():
@@ -141,7 +141,7 @@ def test_torus_bands_equal_one_magnon_ed():
     assert len(lswt.k_points) == 16
     np.testing.assert_allclose(np.sort(lswt.bands().ravel()), ed.excitations(ed.blocks[0]),
                                rtol=0, atol=1e-12)
-    neel = solve_lswt(model, neel_state(model), None, geometry, LSWTSettings(regularization="MAGSWT"))
+    neel = solve_lswt(model, neel_state(model), None, geometry, LSWTSettings(regularization="uniform-shift"))
     assert len(neel.k_points) == 8          # 16 cells / 2 cells per magnetic cell
 
 

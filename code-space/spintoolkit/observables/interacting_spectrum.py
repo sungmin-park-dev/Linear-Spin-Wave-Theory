@@ -78,8 +78,13 @@ def dressed_structure_factor(lswt_result, nlswt_result, q_points, omega, eta: fl
     -----
     Each LSWT mode is matched to the band of the same energy in the
     nonlinear calculation; a mode without such a band raises ValueError.
+    A degenerate LSWT level splits into the branches of degenerate
+    perturbation theory (D74); each branch carries the weight of its own
+    combination of the level, and the branch weights sum to the LSWT weight
+    of the level (D76).
     """
     from spintoolkit.methods.lswt.run import require_stationary, require_unaugmented
+    from spintoolkit.methods.nlswt.structure import project, spectral, spin_operator
 
     require_unaugmented(lswt_result, "dressed_structure_factor")
     require_stationary(lswt_result, "dressed_structure_factor")
@@ -92,18 +97,35 @@ def dressed_structure_factor(lswt_result, nlswt_result, q_points, omega, eta: fl
         raise ValueError("q_points must avoid zero modes (Bragg vectors): the dressed "
                          "spectrum is not defined there")
     weight = _weight(factor, component)
-    dressed = nlswt_result.spectral_function(q, w, eta, mode, grid, levels)
+    dressed, bases = nlswt_result._dressed_branches(q, w, eta, mode, grid, levels)
+    solver = nlswt_result.solver
     one = np.zeros((len(q), len(w)))
     for i in range(len(q)):
         bands = dressed["lswt"][i]
         scale = max(float(np.max(bands)), 1.0)
+        split = {}                                    # band -> its degenerate group
+        for group, V, Vinv in bases[i]:
+            split.update({n: (group, V, Vinv) for n in group})
+        done = set()
         for band in np.flatnonzero(factor.energies[i] > 0):
             match = np.flatnonzero(np.abs(bands - factor.energies[i, band]) < 1e-6 * scale)
             if len(match) == 0:
                 raise ValueError(f"LSWT mode at energy {factor.energies[i, band]:.6g} has no "
                                  f"band of the nonlinear calculation at q = {q[i]}")
-            # degenerate bands carry the same (group-mean) spectral function
-            one[i] += weight[i, band] * dressed["spectral"][i, match[0]]
+            if match[0] not in split:
+                one[i] += weight[i, band] * dressed["spectral"][i, match[0]]
+                continue
+            # The 1/S corrections split a degenerate level into branches with their own
+            # energies, and only the total LSWT weight a a^+ of the level is basis
+            # independent: branch j carries (a V)_j (V^-1 a^+)_j (D76).
+            group, V, Vinv = split[match[0]]
+            if group[0] in done:
+                continue
+            done.add(group[0])
+            a = (spin_operator(solver, q[i])[0] @ solver._bogoliubov(q[i:i + 1])[1][0])[:, group]
+            chi = np.einsum("aj,jb,jw->wab", a @ V, Vinv @ a.conj().T,
+                            dressed["propagator"][i, group])
+            one[i] += project(spectral(chi), q[i], component)
     continuum = two_magnon_continuum(lswt_result, q, mesh=two_magnon_mesh)
     two = continuum.spectrum(w, eta, component=component)
     bare = factor.spectrum(w, eta, component=component)
@@ -155,7 +177,10 @@ def structure_factor_s0(nlswt_result, q_points, omega, eta: float,
         (nq, Ns, 3, 3) complex residues (LSWT weight + order-S^0
         correction; Hermitian for a stable magnon; for a decaying magnon
         averaged over its line width, see the Notes); ``lswt_energy`` and
-        ``lswt_weight``; ``negative_weight`` (nq,): the fraction of the
+        ``lswt_weight``; where the 1/S shift of a band is a near-cancellation
+        that the mesh cannot resolve (D69), ``energy`` and ``weight`` of that
+        band and the three spectra at that momentum are NaN with a warning;
+        ``negative_weight`` (nq,): the fraction of the
         total spectrum on ``omega`` that is negative, a diagnostic of the
         expansion (zero where it is controlled).
 
@@ -182,6 +207,7 @@ def structure_factor_s0(nlswt_result, q_points, omega, eta: float,
     """
     from spintoolkit.methods.lswt.run import LSWTError
     from spintoolkit.methods.nlswt.engine import cauchy_transform
+    from spintoolkit.methods.nlswt.run import _cancellation_limited, _flag_cancellation
     from spintoolkit.methods.nlswt.structure import (OrderS0Correlation, _Bubble, grid_momenta,
                                                      pair_vectors, project, spectral)
 
@@ -198,6 +224,7 @@ def structure_factor_s0(nlswt_result, q_points, omega, eta: float,
     weight = np.zeros((len(q), ns, 3, 3), dtype=complex)
     lswt_energy = np.zeros((len(q), ns))
     lswt_weight = np.zeros((len(q), ns, 3, 3), dtype=complex)
+    static, cubic = np.zeros((len(q), ns)), np.zeros((len(q), ns))
     for i, qi in enumerate(q):
         try:
             c, Ec, d, Ed = pair_vectors(solver, qi, q1)
@@ -228,10 +255,22 @@ def structure_factor_s0(nlswt_result, q_points, omega, eta: float,
         lswt_weight[i] = np.einsum("an,bn->nab", a, a.conj())
         bare = np.einsum("zn,nab->zab", 1.0 / (z[:, None] - E[None, :]), lswt_weight[i])
         out["lswt"][i] = project(spectral(bare), qi, component)
-        for group, E0, shifts, _, _, W in poles:
+        for group, E0, shifts, _, Mgg, W in poles:
             for j, n in enumerate(group):
                 energy[i, n] = E0 + shifts[j]
                 weight[i, n] = W[j]
+            static[i, group] = corr.static_shifts(group, Mgg)
+            cubic[i, group] = shifts.real - static[i, group]
+    if nlswt_result.header.geometry.get("kind") != "finite_torus":
+        # Same criterion as NLSWTResult.magnon_energies and spectral_function (D69): the pole
+        # position is a near-cancellation of two mesh sums, so no order-S^0 quantity that
+        # contains the pole is defined at this momentum (D76).
+        mesh_size = min(nlswt_result.header.settings["mesh"])
+        unsafe = _cancellation_limited(lswt_energy, static, cubic, mesh_size)
+        energy = _flag_cancellation(energy, unsafe, "structure_factor_s0", mesh_size)
+        weight[unsafe] = np.nan
+        for key in ("total", "one_magnon", "continuum"):
+            out[key][unsafe.any(axis=1)] = np.nan
     total = out["total"]
     with np.errstate(invalid="ignore", divide="ignore"):
         negative = np.sum(np.maximum(-total, 0.0), axis=1) / np.sum(np.abs(total), axis=1)
@@ -377,7 +416,7 @@ def interacting_path(nlswt_result, omega, eta: float, path: Sequence[Any] = ("Γ
     -------
     InteractingPath
         Momenta where the spectrum is not defined (a zero mode at ``q`` or
-        in a pair) are NaN; they are typically the Bragg vectors of a
+        in a pair, or a shift that the mesh cannot resolve, D69) are NaN; they are typically the Bragg vectors of a
         Goldstone mode.
     """
     from spintoolkit.observables.bands import _path_momenta, _vertices

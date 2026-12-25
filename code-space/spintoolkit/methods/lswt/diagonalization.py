@@ -24,6 +24,25 @@ from spintoolkit.definitions import (
 )
 
 
+def semidefinite_energies(H: np.ndarray, tolerance: float) -> np.ndarray:
+    """Magnon energies (ascending) of one Nambu ``H`` that may have exact zero modes.
+
+    An eigenvalue of ``H`` within ``tolerance`` of zero (relative to the largest)
+    is a zero mode, whose energy is 0. NaN when ``H`` has a more negative
+    eigenvalue: the state is unstable and the energies do not exist.
+    """
+    ns = H.shape[0] // 2
+    h = np.linalg.eigvalsh(H)
+    if h[0] < -tolerance * np.max(np.abs(h)):
+        return np.full(ns, np.nan)
+    w = np.linalg.eigvals(np.r_[np.ones(ns), -np.ones(ns)][:, None] * H)
+    energies = np.sort(w.real)[ns:]
+    # A zero mode in a Jordan block splits by about sqrt(rounding or tolerance) of the scale.
+    # The scale is that of H: every energy can vanish at a point (Neel state at k = 0).
+    cut = max(1e-7, np.sqrt(tolerance)) * np.max(np.abs(h))
+    return np.where(energies <= cut, 0.0, energies)
+
+
 class Diagonalizer:
     """Bosonic BdG Hamiltonian diagonalizer using Colpa's algorithm.
 
@@ -181,7 +200,7 @@ class Diagonalizer:
         reg_type : int or str or None
             Regularization specification.  Accepted values:
 
-            - ``0``, ``"MAGSWT"``, ``"k-independent"``, or ``None`` → 0
+            - ``0``, ``"uniform-shift"``, ``"MAGSWT"`` (old name), ``"k-independent"``, or ``None`` → 0
             - ``1`` or ``"k-dependent"`` → 1
             - ``2`` or ``"No"`` → 2
 
@@ -190,7 +209,7 @@ class Diagonalizer:
         int
             Integer regularization code (0, 1, or 2).
         """
-        if (reg_type == 0) or (reg_type == "MAGSWT") or (reg_type == "k-independent") or (reg_type is None):
+        if (reg_type == 0) or (reg_type in ("uniform-shift", "MAGSWT")) or (reg_type == "k-independent") or (reg_type is None):
             return 0
         elif (reg_type == "k-dependent") or (reg_type == 1):
             return 1

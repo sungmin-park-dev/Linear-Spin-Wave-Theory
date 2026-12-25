@@ -36,7 +36,7 @@ def quiet(function, *args, **kwargs):
         return function(*args, **kwargs)
 
 
-@pytest.mark.parametrize("regularization", ["MAGSWT", "k-dependent"])
+@pytest.mark.parametrize("regularization", ["uniform-shift", "k-dependent"])
 def test_regularized_goldstone_on_the_mesh_gives_no_boson_number(regularization):
     model = square_heisenberg(J=1.0)
     with pytest.warns(UserWarning, match="grow without bound"):
@@ -57,7 +57,7 @@ def test_shifted_mesh_keeps_the_boson_number():
 def test_ferromagnet_zero_mode_keeps_zero_boson_number():
     model = square_heisenberg(J=-1.0)
     result = quiet(solve_lswt, model, polarized_state(model, (0, 0, 1)),
-                   settings=LSWTSettings(mesh=(8, 8), shift=False, regularization="MAGSWT"))
+                   settings=LSWTSettings(mesh=(8, 8), shift=False, regularization="uniform-shift"))
     assert result.header.diagnostics["regularized_zero_modes"] >= 1
     assert not result.header.diagnostics["divergent_zero_mode_occupation"]
     np.testing.assert_allclose(result.boson_numbers, 0.0, atol=1e-10)
@@ -77,7 +77,7 @@ def test_gapless_boson_numbers_at_finite_temperature_are_infinite():
 def test_regularized_zero_mode_makes_free_energy_undefined_at_finite_temperature():
     model = square_heisenberg(J=1.0)
     result = quiet(solve_lswt, model, neel_state(model),
-                   settings=LSWTSettings(mesh=(8, 8), shift=False, regularization="MAGSWT"))
+                   settings=LSWTSettings(mesh=(8, 8), shift=False, regularization="uniform-shift"))
     with pytest.warns(UserWarning, match="depend on the shift"):
         thermal = thermal_quantities(result, [0.0, 0.3], gapless=True)
     assert np.isnan(thermal.free_energy[1]) and np.isnan(thermal.entropy[1])

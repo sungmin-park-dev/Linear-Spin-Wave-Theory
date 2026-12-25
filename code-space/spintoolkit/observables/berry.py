@@ -37,6 +37,9 @@ Conventions (D29):
   signed BdG separation from any other mode is at most ``band_gap_cutoff``
   (E0) at some k has undefined curvature there (NaN), and its Chern number is
   NaN. The cutoff is a numerical policy, not a physical gap or an error bound.
+  A single-band Chern number does not exist for a band that touches another
+  one; the Chern number of the whole multiplet does
+  (:func:`multiplet_chern_numbers`, D76).
 
 :func:`chern_numbers_fhs` computes the Chern numbers independently from the
 eigenvectors alone by lattice link variables (Fukui, Hatsugai and Suzuki,
@@ -53,7 +56,7 @@ plaquettes instead of an arbitrary integer.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 
@@ -220,6 +223,62 @@ def _gauge_matrix(positions, G, sign) -> np.ndarray:
     return np.diag(np.r_[phase, phase])
 
 
+def _plaquette_sums(result, mesh, order):
+    """Function ``bands -> (sum of plaquette phases, weakest |link|, largest |phase|)``.
+
+    The links are ``det(U^dagger eta U')`` of the paraunitary eigenvectors of
+    ``bands`` (positions in ascending particle energy), i.e. the U(1) part of
+    the non-Abelian link for a multiplet. The sum has the sign of the Chern
+    number times ``2 pi``.
+    """
+    index, n1, n2 = mesh
+    ns = result.num_sites
+    sign, reciprocal = zone_gauge(result)
+    grid = np.empty((n1, n2), dtype=int)
+    grid[index[:, 0], index[:, 1]] = np.arange(len(index))
+    eta = np.r_[np.ones(ns), -np.ones(ns)]
+    k = result.k_points
+    steps = (reciprocal[0] / n1, reciprocal[1] / n2)
+
+    def vectors(i, j, bands):
+        """Eigenvectors (columns) of grid point (i mod n1, j mod n2), carried to the unwrapped momentum."""
+        p = grid[i % n1, j % n2]
+        u = result.eigenvectors[p][:, order[p, bands]]
+        expected = k[grid[0, 0]] + i * steps[0] + j * steps[1]
+        G = expected - k[p]
+        if np.linalg.norm(G) > 1e-12 * max(1.0, np.linalg.norm(reciprocal)):
+            u = _gauge_matrix(result.positions, G, sign) @ u
+        return u
+
+    offsets = (k[grid[0, 0]] + np.add.outer(np.arange(n1), np.zeros(n2))[..., None] * steps[0]
+               + np.add.outer(np.zeros(n1), np.arange(n2))[..., None] * steps[1]
+               - k[grid])
+    coefficients = offsets @ np.linalg.inv(reciprocal)
+    if not np.allclose(coefficients, np.rint(coefficients), atol=1e-8):
+        raise TopologyError("mesh momenta are not a translated uniform grid")
+    orientation = np.sign(np.linalg.det(reciprocal))
+
+    def link(u, v):
+        return np.linalg.det(u.conj().T @ (eta[:, None] * v))
+
+    def sums(bands):
+        total, weakest, largest = 0.0, np.inf, 0.0
+        for i in range(n1):
+            for j in range(n2):
+                u00 = vectors(i, j, bands)
+                u10 = vectors(i + 1, j, bands)
+                u11 = vectors(i + 1, j + 1, bands)
+                u01 = vectors(i, j + 1, bands)
+                links = (link(u00, u10), link(u10, u11), link(u11, u01), link(u01, u00))
+                weakest = min(weakest, min(abs(x) for x in links))
+                phase = np.angle(np.prod(links))
+                largest = max(largest, abs(phase))
+                total += phase
+        return -orientation * total, weakest, largest
+
+    return sums
+
+
 def chern_numbers_fhs(result, band_gap_cutoff: float = TOPOLOGY_BAND_GAP_CUTOFF,
                       min_link_overlap: float = TOPOLOGY_MIN_LINK_OVERLAP,
                       plaquette_phase_margin: float = TOPOLOGY_PLAQUETTE_PHASE_MARGIN) -> np.ndarray:
@@ -258,54 +317,18 @@ def chern_numbers_fhs(result, band_gap_cutoff: float = TOPOLOGY_BAND_GAP_CUTOFF,
     if mesh is None:
         raise TopologyError("the FHS Chern number needs a complete uniform mesh of the magnetic "
                             "Brillouin zone")
-    index, n1, n2 = mesh
     ns = result.num_sites
-    sign, reciprocal = zone_gauge(result)
-    grid = np.empty((n1, n2), dtype=int)
-    grid[index[:, 0], index[:, 1]] = np.arange(len(index))
     order = _particle_order(result.eigenvalues, ns)
     eta = np.r_[np.ones(ns), -np.ones(ns)]
     signed = result.eigenvalues * eta
     spacing = np.array([[np.min(np.abs(np.delete(s, c) - s[c])) for c in o]
                         for s, o in zip(signed, order)])
-    k = result.k_points
-    steps = (reciprocal[0] / n1, reciprocal[1] / n2)
-
-    def vector(i, j, band):
-        """Eigenvector of grid point (i mod n1, j mod n2), carried to the unwrapped momentum."""
-        p = grid[i % n1, j % n2]
-        u = result.eigenvectors[p][:, order[p, band]]
-        expected = k[grid[0, 0]] + i * steps[0] + j * steps[1]
-        G = expected - k[p]
-        if np.linalg.norm(G) > 1e-12 * max(1.0, np.linalg.norm(reciprocal)):
-            u = _gauge_matrix(result.positions, G, sign) @ u
-        return u
-
-    offsets = (k[grid[0, 0]] + np.add.outer(np.arange(n1), np.zeros(n2))[..., None] * steps[0]
-               + np.add.outer(np.zeros(n1), np.arange(n2))[..., None] * steps[1]
-               - k[grid])
-    coefficients = offsets @ np.linalg.inv(reciprocal)
-    if not np.allclose(coefficients, np.rint(coefficients), atol=1e-8):
-        raise TopologyError("mesh momenta are not a translated uniform grid")
-    orientation = np.sign(np.linalg.det(reciprocal))
-
+    plaquettes = _plaquette_sums(result, mesh, order)
     chern = np.full(ns, np.nan)
     for band in range(ns):
         if np.any(spacing[:, band] <= band_gap_cutoff):
             continue
-        total, weakest, largest = 0.0, np.inf, 0.0
-        for i in range(n1):
-            for j in range(n2):
-                u00 = vector(i, j, band)
-                u10 = vector(i + 1, j, band)
-                u11 = vector(i + 1, j + 1, band)
-                u01 = vector(i, j + 1, band)
-                links = (np.vdot(u00, eta * u10), np.vdot(u10, eta * u11),
-                         np.vdot(u11, eta * u01), np.vdot(u01, eta * u00))
-                weakest = min(weakest, min(abs(x) for x in links))
-                phase = np.angle(np.prod(links))
-                largest = max(largest, abs(phase))
-                total += phase
+        total, weakest, largest = plaquettes([band])
         if weakest <= min_link_overlap:
             warnings.warn(f"band {band}: smallest link overlap {weakest:.3g} <= {min_link_overlap}; "
                           "the band crosses another band between mesh points or the mesh does not "
@@ -318,7 +341,7 @@ def chern_numbers_fhs(result, band_gap_cutoff: float = TOPOLOGY_BAND_GAP_CUTOFF,
                           "encloses a band touching or the mesh does not resolve the curvature, "
                           "so its Chern number is undefined here (NaN)", UserWarning, stacklevel=2)
             continue
-        chern[band] = -orientation * total / (2 * np.pi)
+        chern[band] = total / (2 * np.pi)
     return chern
 
 
@@ -428,6 +451,105 @@ def chern_numbers(result, band_gap_cutoff: float = TOPOLOGY_BAND_GAP_CUTOFF,
                       "refine the mesh, or the gap closes between mesh points", UserWarning,
                       stacklevel=2)
     return accepted
+
+
+def _continuous_minimum(result, separation, seeds: int = 6) -> float:
+    """Minimum of ``separation(k)`` over continuous k from the lowest mesh points."""
+    from scipy.optimize import minimize
+
+    reciprocal = 2 * np.pi * np.linalg.inv(result.magnetic_lattice).T
+    fractional = result.k_points @ np.linalg.inv(reciprocal)
+    sampled = np.array([separation(k) for k in result.k_points])
+    best = float(sampled.min())
+    for p in np.argsort(sampled)[:seeds]:
+        res = minimize(lambda x: separation(x @ reciprocal), fractional[p], method="Nelder-Mead",
+                       options={"xatol": 1e-10, "fatol": 1e-14, "maxiter": 4000})
+        best = min(best, float(res.fun))
+    return best
+
+
+def multiplet_chern_numbers(result, band_gap_cutoff: float = TOPOLOGY_BAND_GAP_CUTOFF,
+                            min_link_overlap: float = TOPOLOGY_MIN_LINK_OVERLAP,
+                            plaquette_phase_margin: float = TOPOLOGY_PLAQUETTE_PHASE_MARGIN
+                            ) -> List[Tuple[Tuple[int, ...], float]]:
+    """Chern numbers of groups of bands that touch or are degenerate (D76).
+
+    Where bands touch, the Chern number of a single band does not exist, but
+    ``C = (1/2 pi) int Tr F`` of the whole group is an integer as long as the
+    group is separated from the other bands. Consecutive particle bands are
+    put in one group when their separation over continuous k is at most
+    ``band_gap_cutoff`` or below ``TOPOLOGY_GAP_RESOLUTION`` times its minimum
+    on the mesh (the criterion of :func:`chern_numbers`: a near-touching that
+    the mesh does not resolve). The Chern number is the Fukui-Hatsugai-Suzuki
+    sum with the determinant of the paraunitary links of the group.
+
+    Parameters
+    ----------
+    result : LSWTResult
+        On a complete uniform mesh, without regularization shift.
+    band_gap_cutoff, min_link_overlap, plaquette_phase_margin : float
+        As in :func:`chern_numbers_fhs`.
+
+    Returns
+    -------
+    list of (bands, chern)
+        Groups in ascending energy. ``chern`` is NaN (with a warning) for a
+        group that reaches zero energy or whose links are not admissible on
+        this mesh. For a group of one band it is the value of
+        :func:`chern_numbers_fhs`; :func:`chern_numbers` also compares that
+        with the Kubo integral. Check a second mesh.
+    """
+    from spintoolkit.methods.lswt.run import require_stationary, require_unaugmented
+
+    require_unaugmented(result, "multiplet_chern_numbers")
+    require_stationary(result, "multiplet_chern_numbers", refuse=False)
+    _check_result(result)
+    mesh = _mesh_indices(result)
+    if mesh is None:
+        raise TopologyError("Chern numbers need a complete uniform mesh of the magnetic "
+                            "Brillouin zone")
+    ns = result.num_sites
+    order = _particle_order(result.eigenvalues, ns)
+    energies = np.take_along_axis(result.eigenvalues[:, :ns], order, axis=1)
+    eta = np.r_[np.ones(ns), -np.ones(ns)]
+
+    def gap_above(band):
+        def separation(k):
+            H = result.hamiltonian_at(np.reshape(k, (1, 2)))[0]
+            particles = np.sort(np.linalg.eigvals(eta[:, None] * H).real)[ns:]
+            return float(particles[band + 1] - particles[band])
+        return separation
+
+    groups = [[0]]
+    for band in range(ns - 1):
+        sampled = float(np.min(energies[:, band + 1] - energies[:, band]))
+        joined = sampled <= band_gap_cutoff
+        if not joined:
+            gap = _continuous_minimum(result, gap_above(band))
+            joined = gap <= band_gap_cutoff or gap < TOPOLOGY_GAP_RESOLUTION * sampled
+        if joined:
+            groups[-1].append(band + 1)
+        else:
+            groups.append([band + 1])
+    sums = _plaquette_sums(result, mesh, order)
+    out = []
+    for group in groups:
+        # signed separation from the hole bands: E_n(k) + E_m(-k)
+        if 2 * np.min(energies[:, group[0]]) <= band_gap_cutoff:
+            warnings.warn(f"bands {group} reach zero energy: no Chern number (NaN)",
+                          UserWarning, stacklevel=2)
+            out.append((tuple(group), float("nan")))
+            continue
+        total, weakest, largest = sums(group)
+        if weakest <= min_link_overlap or largest >= np.pi - plaquette_phase_margin:
+            warnings.warn(f"bands {group}: the links are not admissible (smallest overlap "
+                          f"{weakest:.3g}, largest plaquette phase {largest:.6g}); the mesh does "
+                          "not resolve the curvature and the Chern number is NaN",
+                          UserWarning, stacklevel=2)
+            out.append((tuple(group), float("nan")))
+            continue
+        out.append((tuple(group), total / (2 * np.pi)))
+    return out
 
 
 # ---------------------------------------------------------------------------
