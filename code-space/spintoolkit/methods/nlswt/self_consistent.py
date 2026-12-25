@@ -64,6 +64,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from spintoolkit.methods.lswt.diagonalization import semidefinite_energies
 from spintoolkit.methods.lswt.quadratic import QuadraticBoseHamiltonian
 from spintoolkit.methods.lswt.run import LSWTError, _diagonalize
 from spintoolkit.methods.nlswt.engine import (Contractions, bogoliubov_mesh, hartree_fock_terms,
@@ -71,6 +72,7 @@ from spintoolkit.methods.nlswt.engine import (Contractions, bogoliubov_mesh, har
 from spintoolkit.methods.nlswt.expansion import Monomial, expand_model
 from spintoolkit.methods.nlswt.run import _momenta, _resolution
 from spintoolkit.methods.result import ResultHeader, freeze_fields, state_fingerprint, to_jsonable
+from spintoolkit.observables.zero_modes import broken_symmetry_count
 from spintoolkit.states.spin_state import SpinState, validate_spin_state
 from spintoolkit.system.conditions import ExternalConditions
 from spintoolkit.system.geometry import CalculationGeometry
@@ -243,17 +245,21 @@ class SCSWTResult:
     def magnon_energies(self, k_points) -> np.ndarray:
         """Bogoliubov energies of ``H_SC(k)``, ``(m, Ns)`` ascending.
 
-        NaN (with a warning) at momenta where ``H_SC(k)`` is not positive
-        definite: a zero mode or an instability of the state at this field,
-        where magnon energies are not defined. NaN everywhere (with a warning)
-        for a ``cubic="mean_field"`` result whose Goldstone (or accidental)
-        modes the scheme gaps spuriously (``diagnostics["spurious_gap"]``,
-        D73).
+        A zero mode of the scheme itself (``H_SC(k)`` positive semidefinite,
+        e.g. the Goldstone mode of a collinear antiferromagnet) has energy
+        zero. NaN (with a warning) at momenta where ``H_SC(k)`` has a negative
+        eigenvalue: the state is unstable at this field. NaN everywhere (with
+        a warning) for a ``cubic="mean_field"`` result whose Goldstone modes
+        the scheme gaps spuriously (``diagnostics["spurious_gap"]``, D73).
+        The gap of an accidental zero mode (a classical degeneracy that no
+        symmetry protects) is physical, although without ``Sigma_3`` its
+        size is not controlled in 1/S; it does not set ``spurious_gap``
+        (D76).
         """
         k = np.atleast_2d(np.asarray(k_points, dtype=float))
         if self.header.diagnostics.get("spurious_gap") is not None:
-            warnings.warn("magnon_energies: the Gaussian scheme without Sigma_3 gaps the zero "
-                          "modes of this state (spurious gap "
+            warnings.warn("magnon_energies: the Gaussian scheme without Sigma_3 gaps the "
+                          "Goldstone modes of this state (spurious gap "
                           f"{self.header.diagnostics['spurious_gap']:.4g}); the magnon energies "
                           "are NaN (D73). Use solve_nlswt for the spectrum.",
                           UserWarning, stacklevel=2)
@@ -267,12 +273,14 @@ class SCSWTResult:
                 _, E, _, _, _ = _diagonalize(H[i:i + 1], "none", k[i:i + 1],
                                              self.header.settings["zero_mode_tolerance"])
             except LSWTError:
-                bad += 1
+                # positive semidefinite: zero modes with energy 0; otherwise NaN
+                out[i] = semidefinite_energies(H[i], self.header.settings["zero_mode_tolerance"])
+                bad += int(np.isnan(out[i]).any())
                 continue
             out[i] = np.sort(E[0, :ns].real)
         if bad:
             warnings.warn(f"magnon_energies: H_SC(k) is not positive definite at {bad} of {len(k)} "
-                          "momenta (zero mode or instability); the energies there are NaN",
+                          "momenta (negative eigenvalue: instability); the energies there are NaN",
                           UserWarning, stacklevel=2)
         return out
 
@@ -355,7 +363,7 @@ def solve_scswt(model: SpinModel, state: SpinState,
     geometry = geometry or CalculationGeometry.thermodynamic_limit()
     validate_spin_state(state, model, geometry)
     expansion = expand_model(model, state, conditions)
-    scale = max(1.0, max((abs(c) for c, _ in expansion.orders[2]), default=1.0))
+    scale = max((abs(c) for c, _ in expansion.orders[2]), default=0.0) or 1.0
     linear = max((abs(c) for c, _ in expansion.orders[1]), default=0.0)
     cubic = max((abs(c) for c, _ in expansion.orders[3]), default=0.0)
     if settings.cubic == "mean_field":
@@ -561,7 +569,7 @@ def _linear_force(expansion, contract) -> np.ndarray:
 def _condensate(H0: np.ndarray, zeta: np.ndarray, scale: float) -> np.ndarray:
     """Newton step ``<psi> = -H(0)^+ zeta``; raises for a force along a zero mode."""
     w, V = np.linalg.eigh(H0)
-    kernel = np.abs(w) <= 1e-9 * max(np.max(np.abs(w)), 1.0)
+    kernel = np.abs(w) <= 1e-9 * max(np.max(np.abs(w)), scale)
     projection = np.linalg.norm(V[:, kernel].conj().T @ zeta)
     if projection > 1e-8 * scale:
         raise LSWTError(
@@ -628,12 +636,6 @@ def _solve_mean_field(model, state, conditions, geometry, settings, initial, fro
                 expansion.orders[2], ns).at).energies().total
         except LSWTError:             # tadpole along a zero mode: the one-loop energy is undefined
             one_loop = float("nan")
-    # a zero mode of the classical H(k = 0) (Goldstone or accidental) with cubic vertices: at
-    # one loop the Goldstone theorem holds through Hartree-Fock + tadpole + Sigma_3(0, 0) = 0,
-    # and the Gaussian scheme, which has no Sigma_3, gaps the mode (Hohenberg-Martin)
-    w0 = np.linalg.eigvalsh(_TermsHamiltonian(expansion.orders[2], ns).at(np.zeros((1, 2)))[0])
-    zero_modes = int(np.sum(np.abs(w0) <= 1e-7 * max(np.max(np.abs(w0)), 1.0)))
-    gapped = zero_modes > 0 and cubic > settings.cubic_tolerance * scale
     directions = np.array([state.direction(s, c) for s, c in keys], dtype=float)
     if initial is not None:
         if (initial.header.model_ref != model.fingerprint()
@@ -699,8 +701,15 @@ def _solve_mean_field(model, state, conditions, geometry, settings, initial, fro
                         for s in range(ns)])
     classical = np.array([state.direction(s, c) for s, c in keys], dtype=float)
     shifts = np.arccos(np.clip(np.sum(classical * directions, axis=1), -1.0, 1.0))
+    # Goldstone modes of the converged state with cubic vertices: at one loop the Goldstone
+    # theorem holds through Hartree-Fock + tadpole + Sigma_3(0, 0) = 0, and the Gaussian
+    # scheme, which has no Sigma_3, gaps the mode (Hohenberg-Martin). The modes are counted
+    # from the broken symmetry generators of the solution, not from the zero modes of the
+    # start state, which need not be stationary (D76).
+    goldstone = broken_symmetry_count(model, final_state, conditions)
+    cubic = max((abs(c) for c, _ in current.orders[3]), default=0.0)
     spurious_gap = None
-    if gapped:
+    if goldstone and cubic > settings.cubic_tolerance * scale:
         H0 = _TermsHamiltonian(terms, ns).at(np.zeros((1, 2)))
         try:
             spurious_gap = float(np.min(_diagonalize(H0, "none", np.zeros((1, 2)),
@@ -708,20 +717,20 @@ def _solve_mean_field(model, state, conditions, geometry, settings, initial, fro
         except LSWTError:
             spurious_gap = float("nan")
         warnings.warn(
-            f"solve_scswt(cubic=\"mean_field\"): the classical state has {zero_modes} zero "
-            "mode(s) at k = 0 (Goldstone or accidental) and three-boson vertices. Without "
-            "Sigma_3 the Gaussian scheme gaps them (lowest energy at k = 0: "
+            f"solve_scswt(cubic=\"mean_field\"): the state breaks {goldstone} continuous "
+            "symmetries (Goldstone zero modes at k = 0) and has three-boson vertices. Without "
+            "Sigma_3 the Gaussian scheme gaps these modes (lowest energy at k = 0: "
             f"{spurious_gap:.4g}; the gap is of relative order S^-1/2), so magnon_energies "
             "returns NaN and the order-S^0 energy carries an error of relative order "
             "S^-1/2 instead of 1/S (D73). Options: solve_nlswt (Goldstone modes exact at "
-            "order 1/S), or a state without zero modes.", UserWarning, stacklevel=3)
+            "order 1/S), or a model without the continuous symmetry.", UserWarning, stacklevel=3)
     diagnostics = {"num_k": len(k), "mode": "mean_field", "iterations": iterations,
                    "converged": converged, "changes": [h[0] for h in history[-5:]],
                    "forces": [h[1] for h in history[-5:]], "max_cubic_coefficient": cubic,
                    "classical_linear_term": linear,
                    "final_force": float(np.max(np.abs(_linear_force(current, contract)),
                                                initial=0.0)),
-                   "angle_shifts": shifts.tolist(), "k0_zero_modes": zero_modes,
+                   "angle_shifts": shifts.tolist(), "k0_zero_modes": goldstone,
                    "spurious_gap": spurious_gap,
                    "momenta": ("finite torus" if geometry.kind == "finite_torus" else
                                f"{settings.mesh[0]}x{settings.mesh[1]} mesh offset by 1/3 step")}

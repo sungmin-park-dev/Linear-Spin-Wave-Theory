@@ -27,8 +27,8 @@ Deprecated API
 --------------
 ``SpinSystem`` (with ``SpinSite``, ``Coupling``), ``LSWTSolver``,
 ``SpinOptimizer``, ``EnergyFunction``, ``Topology.compute_thermal_Hall``,
-``LSWTHamiltonian``, ``AbstractSolver``, the kelvin ``Thermodynamics`` and the
-old package name ``lswt`` work in 0.2 with a DeprecationWarning and are removed
+``LSWTHamiltonian``, ``AbstractSolver``, the kelvin ``Thermodynamics``,
+``spintoolkit.system.lattice`` and the old package name ``lswt`` work in 0.2 with a DeprecationWarning and are removed
 in 0.3 (D43, D65).
 
 Quick Start
@@ -42,7 +42,7 @@ Quick Start
 -0.5388
 """
 
-__version__ = "0.2.0"   # PEP 440; the single source of the package version
+__version__ = "0.2.1"   # PEP 440; the single source of the package version
 __author__ = "Sung-Min Park"
 __email__ = "sungmin.park.0226@gmail.com"
 

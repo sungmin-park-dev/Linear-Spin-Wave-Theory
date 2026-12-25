@@ -68,6 +68,14 @@ class AbstractLattice(ABC):
     - Easy testing of geometry independently from physics
     """
 
+    def __new__(cls, *args, **kwargs):
+        from spintoolkit._deprecation import warn_deprecated
+
+        warn_deprecated("spintoolkit.system.lattice",
+                        "give the lattice vectors to SpinModel (spintoolkit.models has the "
+                        "standard lattices)")
+        return super().__new__(cls)
+
     @abstractmethod
     def get_primitive_vectors(self) -> np.ndarray:
         """

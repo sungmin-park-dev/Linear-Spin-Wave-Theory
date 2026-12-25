@@ -19,7 +19,7 @@ once from the fields of the others.
   decorrelation. Sites with an onsite term are not reflected (their energy
   is not linear in the spin).
 
-Observables per site, for ``N`` spins:
+Observables, for ``N`` spins (per site, except the helicity modulus):
 
 - energy ``e`` and specific heat ``c = N (<e^2> - <e>^2) / T^2``;
 - order parameter ``m_q = (1/N) sum_i exp(-i q . r_i) s_i`` (full positions, D13);
@@ -28,7 +28,12 @@ Observables per site, for ``N`` spins:
   to its source by ``delta (u . d_b)`` with the bond vector
   ``d_b = r_target - r_source``:
   ``E(delta) = sum_b s_i^T J_b R_n(delta u . d_b) s_j``. Then
-  ``Upsilon = (1/N) [<E''> - (<E'^2> - <E'>^2) / T]`` at ``delta = 0``. Field
+  ``Upsilon = (1/A) [<E''> - (<E'^2> - <E'>^2) / T]`` at ``delta = 0`` with
+  ``A`` the area of the torus: the stiffness of ``F / A = (Upsilon / 2)
+  delta^2``, an energy independent of the length unit, which jumps by
+  ``2 T_BKT / pi`` at a Kosterlitz-Thouless transition of unit vortices on
+  any lattice (D76; per site before 0.2.1, smaller by the area per
+  site, ``sqrt(3)/2`` on the triangular lattice). Field
   and onsite terms are local and do not change under the relative twist. For
   exchange that commutes with rotations about ``n`` this is the energy of the
   twisted configuration, the usual helicity modulus. For exchange that does
@@ -214,7 +219,7 @@ class ThermalAverages:
     order : dict
         ``label -> (mean |m_q|, error)`` for the requested momenta.
     helicity : dict
-        ``(axis, direction) label -> (Upsilon, error)``.
+        ``(axis, direction) label -> (Upsilon, error)``, per area.
     acceptance : float
     series : dict
         Raw measurement series (energy per site, ``m_q`` vectors, twist derivatives).
@@ -302,7 +307,8 @@ def thermal_averages(sampler: MonteCarlo, spins: np.ndarray, thermalization_swee
     c, c_err = _binned(energy, lambda x: N * np.var(x) / T ** 2, bins)
     order_out = {label: _binned(np.linalg.norm(v, axis=1), np.mean, bins)
                  for label, v in order.items()}
-    helicity = {label: _binned(d, lambda x: (np.mean(x[:, 1]) - np.var(x[:, 0]) / T) / N, bins)
+    area = N / len(torus.model.sites) * abs(np.linalg.det(np.asarray(torus.model.lattice)))
+    helicity = {label: _binned(d, lambda x: (np.mean(x[:, 1]) - np.var(x[:, 0]) / T) / area, bins)
                 for label, d in derivatives.items()}
     series = {"energy": energy, **{f"m_{k}": v for k, v in order.items()},
               **{f"twist_{k}": v for k, v in derivatives.items()}}

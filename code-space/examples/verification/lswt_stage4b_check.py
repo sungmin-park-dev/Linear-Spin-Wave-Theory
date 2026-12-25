@@ -59,7 +59,7 @@ def scans():
         row['analytic_gap'] = 2 * np.sqrt((1 + d) ** 2 - 1)
         rows.append(row)
     m = square_model(J2=0.5)
-    rows.append(scan_row('J1-J2 square, J2 = J1/2 (Neel)', m, neel_state(m), regularization='MAGSWT'))
+    rows.append(scan_row('J1-J2 square, J2 = J1/2 (Neel)', m, neel_state(m), regularization='uniform-shift'))
     rows.append(scan_row('triangular 120', triangular, state_120(triangular)))
     for extra in ({}, {'JPD': 0.01}, {'JGamma': 0.01}):
         rows.append(scan_row(f'NBCP Y {extra or "XXZ"}', *nbcp_y(extra)))

@@ -109,7 +109,7 @@ def test_augmentation_setting_validation(bad):
     with pytest.raises(ValueError):
         LSWTSettings(augmentation=bad)
     with pytest.raises(ValueError, match="regularization"):
-        LSWTSettings(augmentation="minimal", regularization="MAGSWT")
+        LSWTSettings(augmentation="minimal", regularization="uniform-shift")
 
 
 def test_symmetric_patterns_are_not_stationary_with_jzpm3():

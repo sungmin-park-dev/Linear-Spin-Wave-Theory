@@ -1,7 +1,7 @@
 """Verify stage 4a: LSWT on the common model types.
 
 1. Regression: ``solve_lswt`` against the existing ``LSWTSolver`` on the NBCP
-   One to Four MSL cells (same momenta, MAGSWT).
+   One to Four MSL cells (same momenta, polarized state).
 2. Mesh convergence of the square Neel and triangular 120-degree ground-state
    energy and moment reduction (no regularization, half-step shifted mesh),
    against the analytic LSWT values.
@@ -54,10 +54,13 @@ def regression():
     for family in [{}, {'JPD': 0.013, 'JGamma': -0.021}]:
         for cell in BZ:
             n = len(legacy_cells(cell))
-            angles = np.column_stack([np.linspace(0.3, 2.6, n), np.linspace(-2.0, 2.5, n)]).ravel()
+            # Polarized along a strong c-axis field: stationary, stable and collinear for every
+            # coupling set. An arbitrary set of angles has no harmonic energy (D61, D68), and
+            # the old solver is a reference for collinear states only (D68).
+            angles = np.zeros(2 * n)
             model = nbcp.build_model({'Jxy': 0.076, 'Jz': 0.125, **family})
             state = nbcp.candidate_state(model, cell, angles)
-            conditions = ExternalConditions(field=[0.03, -0.04, 0.2])
+            conditions = ExternalConditions(field=[0, 0, 2.0])
             system = to_spin_system(model, state, conditions)
             legacy = LSWTSolver(system, bz_type=BZ[cell]).solve(N=6, regularization='MAGSWT')
             bz = BrillouinZone(system.to_legacy_dict(BZ[cell])['Lattice/BZ setting'], bz_type=BZ[cell])
@@ -66,7 +69,7 @@ def regression():
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
                 new = solve_lswt(model, state, conditions,
-                                 settings=LSWTSettings(k_points=k_points, regularization='MAGSWT'))
+                                 settings=LSWTSettings(k_points=k_points, regularization='uniform-shift'))
             by_key = {tuple(map(float, k)): e for k, e in zip(k_points, new.eigenvalues[:, :new.num_sites])}
             bands = np.array([by_key[key] for key in sorted(legacy.data['k_data'])])
             rows.append({'cell': cell, 'family': 'soc' if family else 'xxz', 'num_k': len(k_points),

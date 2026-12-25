@@ -73,7 +73,7 @@ def main():
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
         result = solve_lswt(square, polarized_state(square), ExternalConditions(field=(0, 0, 3.0)),
-                            settings=LSWTSettings(mesh=(4, 4), regularization='MAGSWT'))
+                            settings=LSWTSettings(mesh=(4, 4), regularization='uniform-shift'))
         bands = band_structure(result, ('Γ', 'X', 'M', 'Γ'), points=300)
     entry = drawn_equals_stored(plot_bands(bands, axes[2]), bands)
     gamma = 0.5 * (np.cos(bands.k_points[:, 0]) + np.cos(bands.k_points[:, 1]))

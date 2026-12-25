@@ -985,10 +985,13 @@ class LSWTHarmonicFreeEnergy(LSWTZeroPointEnergy):
             self.undefined += 1
             return float("nan")
         total, left_out = 0.0, 0
+        # The projected zone centre has lost its soft pair already and holds one mode
+        # less; its lowest remaining mode is a hard one and stays in the sum (D76).
+        num_sites = max((len(w) for w in frequencies), default=0) if spins is None else len(spins)
         scale = max((float(np.max(w)) for w in frequencies if len(w)), default=1.0)
         for momentum, omega in zip(k, frequencies):
             omega = np.sort(omega)
-            if len(omega) and np.linalg.norm(momentum) < self.soft_cutoff:
+            if len(omega) == num_sites and np.linalg.norm(momentum) < self.soft_cutoff:
                 omega = omega[1:]
                 left_out += 1
             if np.any(omega <= 1e-12 * scale):
@@ -1068,7 +1071,7 @@ def _harmonic_modes(Hk: np.ndarray) -> Tuple[float, int, np.ndarray]:
         unstable = 0
         energies = np.sort(w.real)[n:]
         # A zero mode in a Jordan block splits to about sqrt(eps) of the scale numerically.
-        energies = np.where(energies <= 1e-7 * np.max(np.abs(w)), 0.0, energies)
+        energies = np.where(energies <= 1e-7 * np.max(np.abs(h)), 0.0, energies)
     return float(np.sum(energies) / 2 - np.real(np.trace(Hk)) / 4), unstable, np.sort(energies)
 
 

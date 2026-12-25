@@ -302,6 +302,12 @@ class OrderS0Correlation:
             out.append((group, E0, d, R, M[np.ix_(g, g)], W))
         return out
 
+    def static_shifts(self, group, Mgg) -> np.ndarray:
+        """Hartree-Fock + tadpole part of the shifts ``d_j`` of :meth:`poles` (real)."""
+        T = self.T[:, group]
+        V = np.linalg.eig(Mgg)[1]
+        return np.real(np.diag(np.linalg.inv(V) @ (T.conj().T @ self.dH @ T) @ V))
+
     def _residue_blocks(self, z):
         M, k, kt, _ = self._blocks(self.bubble(np.array([z])))
         Mp, _, _, _ = self._blocks(self.bubble.derivative(np.array([z])), derivative=True)

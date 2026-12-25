@@ -6,7 +6,7 @@ e.g. ``from spintoolkit.observables import structure_factor, thermal_quantities`
 
 from .bands import BandStructure, DensityOfStates, band_structure, density_of_states
 from .berry import (BerryCurvature, ThermalHall, TopologyError, berry_curvature, chern_numbers,
-                    thermal_hall)
+                    multiplet_chern_numbers, thermal_hall)
 from .interacting_spectrum import (InteractingPath, dressed_structure_factor, interacting_path,
                                    structure_factor_s0, structure_factor_states)
 from .neutron import (FormFactor, NeutronIntensity, NeutronPath, NeutronSlice, StaticSlice,
@@ -22,7 +22,7 @@ from .zero_modes import ZeroModePoint, ZeroModeReport, scan_zero_modes
 __all__ = [
     'BandStructure', 'DensityOfStates', 'band_structure', 'density_of_states',
     'BerryCurvature', 'ThermalHall', 'TopologyError', 'berry_curvature', 'chern_numbers',
-    'thermal_hall',
+    'multiplet_chern_numbers', 'thermal_hall',
     'InteractingPath', 'dressed_structure_factor', 'interacting_path', 'structure_factor_s0',
     'structure_factor_states',
     'FormFactor', 'NeutronIntensity', 'NeutronPath', 'NeutronSlice', 'StaticSlice',

@@ -281,6 +281,23 @@ class NLSWTResult:
         :meth:`NonlinearSpinWaves.cubic_spectral_density_matrix`), and the
         self-energies of ``mode="dyson"`` are taken in that eigenbasis.
         """
+        out, _ = self._dressed_branches(k_points, omega, eta, mode, grid, levels)
+        del out["propagator"]
+        return out
+
+    def _dressed_branches(self, k_points, omega, eta, mode, grid, levels):
+        """:meth:`spectral_function` with the propagator and the degenerate eigenbases (D76).
+
+        Returns
+        -------
+        out : dict
+            As :meth:`spectral_function`, plus ``propagator`` (m, Ns, nw), the
+            complex ``1 / (w + i eta - ...)`` with ``spectral = -Im / pi``.
+        bases : list
+            Per momentum, ``(group, V, Vinv)`` of every degenerate group: the
+            branch ``group[j]`` is the combination ``V[:, j]`` of the LSWT
+            bands ``group`` of :meth:`NonlinearSpinWaves._bogoliubov`.
+        """
         if eta <= 0:
             raise ValueError("eta must be positive")
         if mode not in ("on_shell", "dyson"):
@@ -292,6 +309,7 @@ class NLSWTResult:
         static = np.zeros((len(k), ns))
         on_shell = np.zeros((len(k), ns), dtype=complex)
         sigma = np.zeros((len(k), ns, len(w)), dtype=complex)
+        bases = [[] for _ in k]
         for i, ki in enumerate(k):
             E, x, rho_dec, rho_src = self.solver.cubic_spectral_densities(ki, grid, levels)
             _, T = self.solver._bogoliubov(ki.reshape(1, 2))
@@ -327,12 +345,14 @@ class NLSWTResult:
                     block = (T[0].conj().T @ dH[0] @ T[0])[np.ix_(group, group)]
                     if not (np.any(dec) or np.any(src)):
                         # no cubic vertex: Sigma_3 = 0, P dH P is Hermitian
-                        static[i, group] = np.linalg.eigvalsh((block + block.conj().T) / 2)
+                        static[i, group], V = np.linalg.eigh((block + block.conj().T) / 2)
+                        bases[i].append((list(group), V, V.conj().T))
                         continue
                     values, V = np.linalg.eig(block + cubic_block([E[group[0]]])[:, :, 0])
                     order = np.argsort(values.real)
                     values, V = values[order], V[:, order]
                     Vinv = np.linalg.inv(V)
+                    bases[i].append((list(group), V, Vinv))
                     static[i, group] = np.real(np.diag(Vinv @ block @ V))
                     on_shell[i, group] = values - static[i, group]
                     if mode == "dyson":
@@ -350,17 +370,20 @@ class NLSWTResult:
             width = rate[:, :, None] + eta
             out["spectral"] = width / np.pi / ((w[None, None, :] - energy[:, :, None]) ** 2
                                                + width ** 2)
-            return self._outside_expansion(out)
+            with np.errstate(invalid="ignore"):                    # NaN energies stay NaN
+                out["propagator"] = 1.0 / (w[None, None, :] - energy[:, :, None] + 1j * width)
+            return self._outside_expansion(out), bases
         denominator = (w[None, None, :] + 1j * eta - E_all[:, :, None] - static[:, :, None]
                        - sigma)
-        spectral = -np.imag(1.0 / denominator) / np.pi
-        spectral[unsafe] = np.nan
+        propagator = 1.0 / denominator
+        propagator[unsafe] = np.nan
+        spectral = -np.imag(propagator) / np.pi
         below = w < 0
         weight = (np.trapz if hasattr(np, "trapz") else np.trapezoid)
-        out.update(spectral=spectral, self_energy=sigma,
+        out.update(spectral=spectral, propagator=propagator, self_energy=sigma,
                    negative_frequency_weight=(weight(spectral[:, :, below], w[below], axis=-1)
                                               if below.sum() > 1 else np.full((len(k), ns), np.nan)))
-        return self._outside_expansion(out)
+        return self._outside_expansion(out), bases
 
 #: The order-S^0 shift is computed only where its two parts, the Hartree-Fock +
 #: tadpole term and Re Sigma_3, are each at most this fraction of the smallest

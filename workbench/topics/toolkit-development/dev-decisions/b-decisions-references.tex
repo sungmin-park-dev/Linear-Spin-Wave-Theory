@@ -752,7 +752,7 @@
     정의 안 됨 & 수렴하지 않으면 \texttt{converged=False}, \texttt{saddle\_index=-1}. 마지막 상태는 확인용일 뿐 LSWT 기준 상태가 아니다. \texttt{saddle\_index}는 세포 위의 Hessian 음의 방향 수이고, 연속 $k$ 안정성 판정은 D51 \\
     확인 & $J_3=0.45$, $J^{(3)}_{z\pm}=0.6$: UUD·이중 지그재그 씨앗(토크 0.3)에서 4걸음에 토크 $<10^{-10}$, 면 밖으로 기울어짐. $J^{(3)}_{z\pm}=0$의 UUD 안장점(지수 1)을 흔든 씨앗에서 같은 안장점으로 돌아옴 \\
     모형 & \texttt{models.bcao\_minimal}: Maksimov arXiv:2308.10672 식 (1). 결합 위상 벡터 $(\cos\phi_\alpha,\sin\phi_\alpha)$는 결합에 수직(입방 축 $\to$ 결정 축 사상에서 유도, 그림 2(a)는 읽지 못함), $\phi=0$은 $-y$ 방향 결합, $x$(자기장 방향)는 결합에 수직. 0장에서는 이 선택이 면내 전체 회전과 같아 에너지에 영향이 없다 \\
-    비교 대상 & Maksimov 그림 1(a)·2(c)·3(a), 0장 고전 순서 ZZ $\to$ UUD $\to$ 이중 지그재그. 2026-10-20 고전 탐색(초격자 1, 2, 3, 4, 6줄, 줄 방향 하나): $J_3=0.34$에서 UUD는 $J^{(3)}_{z\pm}=0.1$, 이중 지그재그는 0.2부터로, 논문의 맞춤 점($J_3=0.34$, $J^{(3)}_{z\pm}=0.2$: 이중 지그재그, UUD 경계 가까이)과 맞는다. $J_3=0.45$에서는 UUD 구간이 약 0.42--0.55인데 본문은 UUD--이중 지그재그 전이를 ``0.9 부근''이라 적어 위치가 다르다. 그림을 읽지 못해 원인은 열린 항목 \\
+    비교 대상 & Maksimov 그림 1(a)·2(c)·3(a), 0장 고전 순서 ZZ $\to$ UUD $\to$ 이중 지그재그. 2026-10-20 고전 탐색(초격자 1, 2, 3, 4, 6줄, 줄 방향 하나): $J_3=0.34$에서 UUD는 $J^{(3)}_{z\pm}=0.1$, 이중 지그재그는 0.2부터로, 논문의 맞춤 점($J_3=0.34$, $J^{(3)}_{z\pm}=0.2$: 이중 지그재그, UUD 경계 가까이)과 맞는다. $J_3=0.45$에서는 UUD 구간이 약 0.42--0.55인데 본문은 UUD--이중 지그재그 전이를 ``0.9 부근''이라 적어 위치가 다르다. 그림을 읽지 못해 원인은 열린 항목. \textbf{2026-12-25 정정(D76)}: 이 순서 비교는 확립되지 않았다. 줄무늬 초격자만 탐색했고, $J_3=0.45$, $J^{(3)}_{z\pm}=0.5$에서 $2\times4$ 셀의 정류 상태가 자리당 $-0.306720$으로 가장 낮은 줄무늬 $-0.304193$보다 낮다. 셀을 넓힌 탐색 전에는 $J_3=0.34$의 일치도 근거로 쓰지 않는다 \\
     \bottomrule
   \end{tabularx}
   \slidesource{2026-10-20 결정}{contract}
@@ -994,6 +994,34 @@
     \bottomrule
   \end{tabularx}
   \slidesource{2026-10-24 결정}{contract}
+\endgroup
+
+\subsection{결정 기록 (D76): 2026-12 전체 점검에서 확인한 오류와 표시 규칙}\label{decisions-d76-audit}
+\begingroup% frame-local settings, as in Beamer
+  \framesubtitle{2026-12-25 사용자 지시(``추천대로 할 수 있는 것들은 추천대로 진행해.''). 12-24--25 코드 점검과 두 번째 모델의 검토에서 추려 Claude가 다시 재현한 것. 방식은 Claude 추천, 잠정 승인.}
+  \small\renewcommand{\arraystretch}{1.12}
+  \begin{tabularx}{\textwidth}{@{}P{3.0cm}Y@{}}
+    \toprule
+    항목 & 결정과 근거 \\
+    \midrule
+    축퇴 띠의 세기 & \texttt{dressed\_structure\_factor}: $1/S$ 보정이 축퇴를 가르면 가지 $j$의 세기는 $W_j=(aV)_j(V^{-1}a^\dagger)_j$이다. LSWT가 정하는 것은 합 $aa^\dagger$뿐이다. 앞에서는 합 전체를 첫 가지에 실었다. 확인: 독립한 두 층($JS$ 같음, $S=1/2,1$)의 스펙트럼이 두 층의 합과 $10^{-8}$로 같다 \\
+    D69 적용 & \texttt{structure\_factor\_s0}도 풀리지 않는 상쇄에서 그 띠의 극과 세기, 그 $q$의 스펙트럼을 NaN으로 하고 경고한다. 반례: 120$^\circ$ $S=1/2$, $|q|=0.005$에서 LSWT 0.0047인데 극 2.34 \\
+    가짜 간극 판정 & D73 정정. 골드스톤 정리는 대칭이 만드는 모드에만 해당한다. 수렴한 상태가 깨는 연속 대칭 생성자의 수와 그 상태의 $H_3$로 판정한다(\texttt{broken\_symmetry\_count}). 앞에서는 시작 상태의 $H(0)$을 봐서, 같은 해라도 시작점에 따라 판정이 달랐다. 우연 영모드의 간극은 물리적이므로 표시하지 않는다(크기는 $\Sigma_3$ 없이 통제되지 않음) \\
+    골드스톤 점 & \texttt{SCSWTResult.magnon\_energies}: $H_\mathrm{SC}(k)$가 양의 준정부호이면 영모드 에너지는 0(공선 반강자성). 음의 고유값이면 NaN, 가짜 간극이면 어디서나 NaN \\
+    \texttt{soft\_cutoff} & \texttt{LSWTHarmonicFreeEnergy}: 부드러운 쌍을 이미 뺀 영역 중심에서는 더 빼지 않는다. 앞에서는 단단한 모드를 하나 뺐다 \\
+    열 자화의 발산 & D49 정정. 간극이 장에 선형이면 기울기 크기와 상관없이 $\int d^2k\,n_B\,d\omega/dh$가 로그 발산한다. 장 걸음에 홀수인 이동은 반올림($2\times10^{-13}$ 상대)을 넘으면 발산으로 본다. 짝수 이동은 걸음의 Zeeman 에너지의 $10^{-2}$을 넘을 때만(반강자성 $h=0$은 $h^2$이고 자화가 유한). 반례: $g=10^{-3}$ 강자성 \\
+    불안정 상태($t=0$) & \texttt{structure\_factor}, \texttt{spiral\_structure\_factor}, 중성자 세기, 분말 평균: 요청한 $q$ 가운데 하나라도 $H(q)$에 음의 고유값이 있으면 조화 진공이 없으므로 전체가 NaN이고, 경고는 골드스톤과 구분한다. 안정한 상태의 고립된 영모드 방향은 측도 0이라 분말 평균에서 뺀다. 영모드 판정 척도는 1 E0가 아니라 메시 $H(k)$의 크기다 \\
+    $n>S$ 에너지 & D74·D75의 대기 항목. 에너지는 유한한 값이라 그대로 내고 \texttt{diagnostics["boson\_numbers\_exceed\_spin"]}과 경고로 통제되지 않음을 알린다. 모멘트와 진공으로 만든 양은 NaN(D75) \\
+    축퇴 띠의 Chern 수 & D29 보완. 닿는 띠 하나의 곡률과 Chern 수는 없다(NaN). \texttt{multiplet\_chern\_numbers}는 이어진 띠 묶음의 $\frac1{2\pi}\int\mathrm{Tr}F$를 연결 행렬식으로 낸다. 열 홀의 쌍 합에서 문턱보다 작은 간격의 항을 0으로 두는 것은 항등식이 아니라 규칙이다($m$ 간극의 몫은 넓이 $m^2$에 $1/m$) \\
+    helicity & D40 정정. 자리당이 아니라 면적당: $F/A=(\Upsilon/2)\delta^2$. Kosterlitz--Thouless 도약 $2T/\pi$는 면적당 값의 식이다. 삼각격자에서 앞 값은 $\sqrt3/2$배였다 \\
+    메시 오차 & \texttt{compare\_states}: \texttt{mesh\_error}$=|E_\mathrm{zp}(N)-E_\mathrm{zp}(N/2)|$. 셀 모양이 다르면 메시도 달라 같은 상태의 에너지가 갈린다($k$ 밀도 8에서 $4\times10^{-3}$). 기본 메시는 그대로 \\
+    BCAO 비교 & D63의 상 순서 비교를 ``확립되지 않음''으로 되돌린다(D63 비교 대상 칸) \\
+    이름 & \texttt{regularization="MAGSWT"} $\to$ \texttt{"uniform-shift"}(MAGSWT는 D62의 방법 이름). 옛 이름과 \texttt{system/lattice}는 경고하고 0.3에서 지운다 \\
+    배포 & Python 3.10 이상, matplotlib 3.5 이상(ubuntu-latest에 3.9가 없다). 버전 0.2.1. 0.3은 옛 API 삭제에 남긴다 \\
+    검증 & \texttt{tests/test\_methods/test\_d76\_audit\_fixes.py}, \texttt{test\_invariance.py}(에너지·길이 단위, 자기 셀의 모양) \\
+    \bottomrule
+  \end{tabularx}
+  \slidesource{2026-12-25 결정}{contract}
 \endgroup
 
 \subsection{물리 검토 원칙 (2026-10-15)}\label{decisions-physics-review-principles}

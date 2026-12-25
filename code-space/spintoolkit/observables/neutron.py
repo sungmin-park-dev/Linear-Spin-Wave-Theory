@@ -404,9 +404,10 @@ def powder_average(result, Q_magnitudes, omega, fwhm, num_directions: int = 500,
     The direction of ``Q`` is averaged over the unit sphere with a Fibonacci
     lattice of ``num_directions`` points (equal weights). For a layer the
     in-plane momentum is ``|Q| sin(theta)`` and ``Q_z = |Q| cos(theta)``.
-    Elastic (Bragg) intensity is not included. Directions where the
-    spectrum has a zero mode give NaN and are reported by a warning of
-    :func:`neutron_intensity`; they are excluded from the average.
+    Elastic (Bragg) intensity is not included. Isolated directions where a
+    stable state has a zero mode are NaN in :func:`neutron_intensity` (with a
+    warning) and are left out of the average: they have measure zero on the
+    sphere. If the state is unstable at any direction the average is NaN (D76).
 
     Parameters
     ----------
@@ -427,7 +428,10 @@ def powder_average(result, Q_magnitudes, omega, fwhm, num_directions: int = 500,
     Q = (Q_magnitudes[:, None, None] * directions[None]).reshape(-1, 3)
     spectra = neutron_intensity(result, Q, **kwargs).broaden(omega, fwhm, shape)
     spectra = spectra.reshape(len(Q_magnitudes), num_directions, -1)
-    return np.nanmean(spectra, axis=1)
+    defined = np.isfinite(spectra)
+    counts = defined.sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(defined, spectra, 0.0).sum(axis=1) / np.where(counts > 0, counts, np.nan)
 
 
 def _primitive_lattice(result) -> np.ndarray:

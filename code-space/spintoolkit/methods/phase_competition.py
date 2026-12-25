@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import warnings
 from typing import Any, Dict, List, Mapping, Optional
 
 import numpy as np
@@ -58,7 +59,11 @@ class CandidateReport:
     unless stable (augmented magnons are not those of the model).
     ``stability`` is the continuous-k :class:`~spintoolkit.methods.stability.StabilityReport`
     (verdict ``stable``, ``unstable``, ``marginal`` or ``not stationary``),
-    or None when the test was switched off.
+    or None when the test was switched off. ``mesh_error`` is
+    ``|E_zp(mesh) - E_zp(half the mesh)|``, the scale of the
+    momentum-sum error of ``harmonic_energy`` (NaN where that is NaN or the
+    coarse mesh has no result): candidates whose energies differ by less than
+    their mesh errors are not ordered by this calculation; raise ``k_density``.
     """
 
     name: str
@@ -75,6 +80,7 @@ class CandidateReport:
     mesh: tuple
     stability: Optional[Any] = None
     augmentation_mu: float = float("nan")
+    mesh_error: float = float("nan")
 
     def to_dict(self) -> Dict[str, Any]:
         def num(x):
@@ -89,7 +95,8 @@ class CandidateReport:
                 "magnetization": np.round(self.magnetization, 12).tolist(),
                 "skyrmion": self.skyrmion.to_dict(), "mesh": list(self.mesh),
                 "local_stability": None if self.stability is None else self.stability.to_dict(),
-                "augmentation_mu": num(self.augmentation_mu)}
+                "augmentation_mu": num(self.augmentation_mu),
+                "mesh_error": num(self.mesh_error)}
 
 
 class _NotStationary(Exception):
@@ -115,6 +122,8 @@ def compare_states(model: SpinModel, candidates: Mapping[str, SpinState],
     conditions : ExternalConditions, optional
     k_density : int
         Primitive momenta per reciprocal direction for the zero-point energy.
+        Magnetic cells of different shape get different meshes, so equal states
+        can differ by the mesh error (reported as ``mesh_error``, D76).
     refine : bool or "stationary"
         ``True``: refine every candidate to a nearby energy minimum first
         (:func:`~spintoolkit.methods.classical.refine_classical`).
@@ -193,10 +202,21 @@ def compare_states(model: SpinModel, candidates: Mapping[str, SpinState],
         if status in ("stable", "augmented") and not ranked:
             status, lowest = "unstable", float("nan")
             message = message or "zero-point energy undefined (NaN)"
+        mesh_error = float("nan")
+        if ranked:
+            coarse = tuple(max(1, n // 2) for n in mesh)
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")      # the fine mesh has warned already
+                    half = solve_lswt(model, state, conditions, settings=LSWTSettings(
+                        mesh=coarse, augmentation=augmentation))
+                mesh_error = abs(e_zp - float(half.zero_point_energy))
+            except LSWTError:
+                pass
         reports.append(CandidateReport(
             name, state, e_cl, torque, status, message, e_zp,
             e_cl + e_zp if ranked else float("nan"), lowest,
-            moments.mean(axis=0), skyrmion_charge(model, state), mesh, stability, mu))
+            moments.mean(axis=0), skyrmion_charge(model, state), mesh, stability, mu, mesh_error))
     stable = sorted((r for r in reports if r.status in ("stable", "augmented")),
                     key=lambda r: r.harmonic_energy)
     other = sorted((r for r in reports if r.status not in ("stable", "augmented")),
