@@ -3,29 +3,31 @@ frontmatter-version: 1
 title: LSWT Canonical Document Lifecycle
 section: procedures
 status: in-review
-last-edited-by: codex
+last-edited-by: claude
 created: 2026-08-01
-updated: 2026-09-16
+updated: 2026-12-23
 must-read:
-  - archive/government/User-Constitution/single-knowledge-canon.md
   - workbench/decisions/2026-08-01-lswt-markdown-source-authority.md
-  - workbench/decisions/2026-08-09-lswt-docs-authoring-surface.md
+  - workbench/decisions/2026-10-08-lswt-development-research-notes.md
+  - workbench/decisions/2026-10-11-lswt-notes-markdown.md
 ---
 
 # LSWT Canonical Document Lifecycle
 
 LSWT 이론을 source evidence에서 Markdown 정본 후보로 이식하고, 코드 검증과
 웹·PDF 출판으로 연결하는 절차다. Source authority는 이 절차가 아니라 위의
-User-Constitution과 Court decision이 소유한다.
+결정 기록(`workbench/decisions/`)이 소유한다. 정본과 정본 후보는
+`workbench/topics/*/lswt-*/note.md` 연구노트다.
 
-NBCP 연구 노트의 내용 원본은 [2026-09-18 결정](../../Court-Precedents/2026-09-18-nbcp-latex-source-authority.md)에 따라 `docs/nbcp/main.tex`와 포함된 TeX 파일이다. 아래 Markdown 전용 작성·변환 조항은 LSWT 일반 이론에 적용한다. NBCP도 source trace, semantic label, 인간의 물리·수학 검토와 acceptance 구분은 유지하며, PDF는 TeX 원본에서 생성한다. 2026-10-09부터 NBCP 연구는 별도 저장소 `nbcp-spin-supersolid`에 있다([결정](../decisions/2026-10-09-nbcp-repository-split.md)).
+이 절차는 LSWT 일반 이론에 적용한다. NBCP 연구는 2026-10-09부터 별도 저장소 `nbcp-spin-supersolid`가 소유한다([결정](../decisions/2026-10-09-nbcp-repository-split.md)).
 
 ## Artifact Roles
 
 | Artifact | Role | Direct content editing |
 |---|---|---|
-| Accepted LSWT theory Markdown | 유일한 현재 이론 정본 | 허용. 실질 변경 후 재검토 필요 |
-| Draft/in-review Markdown | 정본 후보 | 허용 |
+| Accepted LSWT 연구노트 `note.md` | 유일한 현재 이론 정본 | 허용. 실질 변경 후 재검토 필요 |
+| Draft/in-review LSWT 연구노트 `note.md` | 정본 후보 | 허용 |
+| `archive/2026-10-08-lswt-markdown/`, `archive/2026-10-11-lswt-latex-notes/` | 옛 정본 후보의 보존본 | 금지 |
 | 원본 PDF | Primary evidence | 금지 |
 | `note_lswt_reviewed.tex` | Editable transcription | 이식 대조 외 편집 중지 |
 | `note_lswt_restructured.tex` | Structural reference | 독립 master로 편집하지 않음 |
@@ -33,9 +35,7 @@ NBCP 연구 노트의 내용 원본은 [2026-09-18 결정](../../Court-Precedent
 | Generated TeX/PDF/HTML | 파생 출판물 | 금지 |
 | Template, CSS, renderer config | 표현 계층 | 허용 |
 
-`docs/README.md`, 주제별 README, sources, NBCP 연구 노트, archive, build, audit, Working-Pad와
-`archive/legacy/research-notes/lswt/converted-markdown/`는 LSWT 이론 정본에 포함하지
-않는다.
+`docs/`, `sources/`, `archive/`, 개발 노트 `dev-*`, 작업 파일(`workbench/tasks/`)과 기록(`workbench/comments/`)은 LSWT 이론 정본에 포함하지 않는다.
 
 ## Review Unit and Completion
 
@@ -46,7 +46,7 @@ NBCP 연구 노트의 내용 원본은 [2026-09-18 결정](../../Court-Precedent
 
 작업 단위의 편집 완료는 합의한 범위가 본문에 반영되고, 제외·보류한 내용의 위치와 이유가 기록되며, 관련 링크·기호·수식 참조와 실제 rendered preview를 확인한 상태를 뜻한다. 본문에 필요한 설명이 연결 대상의 skeleton에만 있으면 해당 의존성은 미완료로 기록한다. 의미에 영향을 주는 미해결 질문이 있는 단위는 수정 반영 여부와 별도로 검토 보류 상태를 남긴다.
 
-문체 검토, 원문 대조, 사용자 물리·수학 검토와 코드 검증의 결과는 구분해 기록한다. 일부 section의 사용자 승인은 그 범위와 날짜를 audit에 남기며, 파일 전체가 아래 acceptance 조건을 충족하기 전에는 frontmatter를 `accepted`로 바꾸지 않는다. 기준 문서의 교정은 관련 규칙과 링크의 일관성을 확인하며, 이론 수식이나 코드의 검증 완료로 기록하지 않는다.
+문체 검토, 원문 대조, 사용자 물리·수학 검토와 코드 검증의 결과는 구분해 기록한다. 일부 section의 사용자 승인은 그 범위와 날짜를 audit에 남기며, 파일 전체가 아래 acceptance 조건을 충족하기 전에는 노트 머리 주석의 `Review status`를 `accepted`로 바꾸지 않는다. 기준 문서의 교정은 관련 규칙과 링크의 일관성을 확인하며, 이론 수식이나 코드의 검증 완료로 기록하지 않는다.
 
 ## Canonicalization Lifecycle
 
@@ -62,10 +62,10 @@ NBCP 연구 노트의 내용 원본은 [2026-09-18 결정](../../Court-Precedent
 
 ### 2. Draft authoring
 
-1. LSWT 일반 이론은 대응하는 `archive/2026-10-08-lswt-markdown/` 번호 폴더의 Markdown에만 작성한다. NBCP 연구 노트는 별도 저장소 `nbcp-spin-supersolid`에서 운영한다.
-2. 한 claim, 정의, 수식은 하나의 canonical Markdown 파일에서만 소유한다.
-3. 작업 계획, review ledger, code discrepancy는 본문이 아니라 audit 또는
-   Working-Pad에 둔다.
+1. LSWT 일반 이론은 대응하는 `workbench/topics/<주제>/lswt-*/note.md`에만 작성한다. `archive/`의 보존본은 고치지 않는다.
+2. 한 claim, 정의, 수식은 하나의 연구노트에서만 소유한다.
+3. 작업 계획, review ledger, code discrepancy는 본문이 아니라 audit, 작업
+   파일 또는 기록에 둔다.
 4. Source trace, 수식 ID, 인용키가 확정되지 않은 내용은 `accepted`로
    승격하지 않는다.
 5. 원문 보존은 주장, 수식과 논리 연결의 추적 가능성을 뜻한다. 개념별 재배치는
@@ -80,6 +80,8 @@ NBCP 연구 노트의 내용 원본은 [2026-09-18 결정](../../Court-Precedent
 
 ### 3. Markdown equation numbering and identity
 
+> 현재 연구노트는 이 절과 다르다. [2026-10-11 결정](../decisions/2026-10-11-lswt-notes-markdown.md)에 따라 번호 수식은 `\tag{n}`으로 고정하고, 원래 label은 수식 앞의 HTML 주석에 둔다. 번호 수식 정리는 사용자 승인이 필요한 열린 항목이다. 정해지기 전에는 기존 번호와 label 주석을 유지하고, 아래 규칙에 맞추려고 노트를 고치지 않는다.
+
 1. Canonical Markdown의 display equation은 번호 없이 작성하는 것을 기본으로
    한다. 이후 참조되지 않는 수식에는 ID도 붙이지 않는다.
 2. Markdown source에 `\tag{...}`를 넣거나, canonical cross-reference를
@@ -90,7 +92,7 @@ NBCP 연구 노트의 내용 원본은 [2026-09-18 결정](../../Court-Precedent
 4. HTML, TeX와 PDF에 표시할 수식 번호는 renderer가 소유한다. 출력 순서가
    바뀌어도 Markdown의 semantic ID는 유지한다.
 5. 원본 PDF의 equation number는 primary evidence의 위치를 가리키는 source
-   locator로만 사용한다. Frontmatter의 `source-section`, source trace 또는
+   locator로만 사용한다. 노트 머리 주석의 `source-section`, source trace 또는
    audit에서는 `Source Eq. (3)`처럼 기록할 수 있지만 canonical equation의
    이름이나 cross-reference로 사용하지 않는다.
 6. Semantic equation ID는 Quarto native cross-reference 문법으로 작성한다.
@@ -123,7 +125,7 @@ document를 읽고, 물리적 의미와 수학적 전개를 직접 판정한다.
 
 Review를 시작하기 전에 다음 자료를 한 묶음으로 준비한다.
 
-- 검토할 canonical Markdown과 실제 독자용 rendered preview
+- 검토할 연구노트와 실제 독자용 rendered preview
 - 대응하는 원본 PDF page·section과 editable transcription
 - 원본에서 변경한 notation, convention과 수식의 목록
 - 물리적 가정, summation convention과 적용 범위
@@ -146,7 +148,7 @@ acceptance를 막는다. 범위 밖의 미해결 문제는 본문에서 한계�
 
 자동 lint, renderer 성공, TeX transcription 또는 코드의 수치 일치는 이 gate를
 대신하지 않는다. Review 뒤 물리적 claim, 수식 또는 notation이 바뀌면 rendered
-preview를 다시 만들고 이 gate를 반복한다. Foundations처럼 한 document group을
+preview를 다시 만들고 이 gate를 반복한다. 한 주제의 노트를 모두
 완료한 뒤에는 section 간 notation, 가정과 논리 흐름을 확인하는 integration
 review를 추가로 수행한다.
 
@@ -158,7 +160,7 @@ review를 추가로 수행한다.
 - source coverage와 열린 review issue가 기록되어 있다.
 - 물리적 convention과 notation이 사용자 검토 범위 안에서 확정됐다.
 - 내부 링크, 수식, 인용과 문서 구조 검사가 통과했다.
-- `reviewed-by: user`, `reviewed-at`이 있다.
+- 노트 머리 주석의 `Review status`에 사용자 승인과 승인 날짜가 있다.
 
 실질적인 claim, 수식 또는 notation을 변경하면 해당 문서를 다시
 `in-review`로 두고 사용자 재검토를 받는다.
@@ -189,7 +191,7 @@ accepted Markdown manifest
 - 의미·수식 수정은 Markdown에, 조판 수정은 template 또는 renderer에 반영한다.
 - 공개 build에는 accepted 문서만 포함한다. Draft와 audit는 preview에서만
   확인한다.
-- 보관할 생성 출력은 해당 주제의 `output/`에 둔다. NBCP 출력은 저장소 `nbcp-spin-supersolid`의 `docs/nbcp/output/`에 있다.
+- 보관할 생성 출력은 해당 주제의 `output/`에 둔다. Markdown 연구노트의 공개용 PDF 경로는 아직 정하지 않았다([2026-10-11 결정](../decisions/2026-10-11-lswt-notes-markdown.md)).
 - 일회성 renderer 검증과 중간 TeX·Markdown·그림 사본은 temporary output directory에서 처리한다. 보관할 preview만 해당 주제의 `output/`으로 복사한다.
 - Quarto 검증이 source 옆에 `<document>_files/` resource directory 또는 중복
   `.gitignore`를 만들면 검증 직후 생성 여부와 내용을 확인하고 제거한다.
@@ -199,6 +201,6 @@ accepted Markdown manifest
 
 ## Work Order and Current State
 
-문서 작업은 Foundations, derivation, observables, examples, appendices의 의존 관계를 따라 진행한다. 각 단위에서 필요한 notation을 먼저 대조하고, 이미 합의한 convention과 수식 ID 문법은 재사용한다. 새 renderer 또는 지원 문법을 도입할 때는 관련 문서로 출력 pilot을 수행한다.
+문서 작업은 `workbench/research.yaml`의 `topics` 순서와 노트 사이의 의존 관계를 따라 진행한다. 각 단위에서 필요한 notation을 먼저 대조하고, 이미 합의한 convention과 수식 ID 문법은 재사용한다. 새 renderer 또는 지원 문법을 도입할 때는 관련 문서로 출력 pilot을 수행한다.
 
-진행 상태와 바로 다음 작업은 [작업 파일](../tasks/)(앱 작업 탭), 문서별 coverage·열린 질문·사용자 검토 범위는 [Documentation Audit](../tasks/2026-08-09-lswt-documentation-audit.md)가 소유한다. 이 절차에는 현재 문서 수나 완료 이력을 중복 기록하지 않는다.
+진행 상태와 바로 다음 작업은 [작업 파일](../tasks/)(앱 「기록」 화면의 지시)이 소유한다. 문서별 coverage·열린 질문·사용자 검토 범위를 적던 [Documentation Audit](../../archive/2026-11-11-flow/tasks/2026-08-09-lswt-documentation-audit.md)는 2026-11-11 보관본이라 더 고치지 않는다. 이 문서에서 audit에 적으라고 한 새 내용은 해당 노트의 기록 또는 작업 파일에 적는다. 이 절차에는 현재 문서 수나 완료 이력을 중복 기록하지 않는다.

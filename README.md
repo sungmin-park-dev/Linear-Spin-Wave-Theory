@@ -1,6 +1,6 @@
 # spin-toolkit
 
-> **Status:** alpha (0.2.0). Research code under validation. Installed from GitHub; not published on PyPI.
+> **Status:** alpha (0.2.1). Research code under validation. Installed from GitHub; not published on PyPI.
 
 `spintoolkit` is a Python package for two-dimensional spin models. You write
 the Hamiltonian once as a `SpinModel`, find classical ordered states, and
@@ -26,8 +26,8 @@ Na₂BaCo(PO₄)₂ (NBCP). That model is the main validation case and is set up
 | Model | Sites, bilinear exchange (any 3×3 matrix), single-ion terms, Zeeman coupling with a g-tensor; symmetry detection on the layer group |
 | Classical states | Energy, torques, global search on a magnetic supercell, Luttinger–Tisza, Monte Carlo, Landau–Lifshitz and Langevin dynamics |
 | LSWT | `solve_lswt` for commensurate states (Colpa diagonalization, zero-point energy, stability check); rotating-frame LSWT for single-Q spirals |
-| Interacting spin waves | `solve_nlswt`: ground-state energy to order S^0 (Hartree-Fock, cubic, tadpole) and on-shell 1/S magnon energies; decay rates without broadening (golden rule, triangle integration) and the magnon spectral function; the dynamical structure factor through order S^0 (`structure_factor_s0`: corrected one-magnon weights, two-magnon continuum and their interference); exact large-S perturbation theory on a finite torus; `pseudo_goldstone_gap`: next-order (two-loop) pseudo-Goldstone gap |
-| Observables | Band structures and density of states; magnetization curve M(h) with the 1/S correction and moment reduction, also at finite temperature; thermodynamics; dynamical structure factor; longitudinal two-magnon continuum (zero and finite temperature) and its threshold; unpolarized neutron intensity with form factor, resolution, powder and domain averages; Berry curvature, Chern numbers, magnon thermal Hall; skyrmion number |
+| Interacting spin waves | `solve_nlswt`: ground-state energy to order S^0 (Hartree-Fock, cubic, tadpole) and on-shell 1/S magnon energies; decay rates without broadening (golden rule, triangle integration) and the magnon spectral function; the dynamical structure factor through order S^0 (`structure_factor_s0`: corrected one-magnon weights, two-magnon continuum and their interference); exact large-S perturbation theory on a finite torus; `pseudo_goldstone_gap`: next-order (two-loop) pseudo-Goldstone gap; `solve_scswt`: self-consistent one-loop spin waves for collinear states, with an optional mean-field treatment of cubic vertices |
+| Observables | Band structures and density of states; magnetization curve M(h) with the 1/S correction and moment reduction, also at finite temperature; thermodynamics; dynamical structure factor; longitudinal two-magnon continuum (zero and finite temperature) and its threshold; unpolarized neutron intensity with form factor, resolution, powder and domain averages; Berry curvature, Chern numbers (of single bands and of groups of touching bands), magnon thermal Hall; skyrmion number |
 | Stability and comparison | `local_stability` checks a state at continuous momenta and resolves zero modes (Goldstone stiffness, higher orders, single-Q spirals); `compare_states` ranks candidate states by classical and harmonic (E_cl + E_zp) energy with that check |
 | Figures | Bands and density of states, neutron maps (path, constant energy, powder, energy-integrated with Bragg peaks, single spin components), magnetization curves, Berry curvature, thermal Hall, spin textures with skyrmion density, phase diagrams, thermodynamics, spin configurations |
 | Exact diagonalization | Small clusters, for checking LSWT |
@@ -39,11 +39,14 @@ Goldstone mode at a Bragg vector, instead of returning an arbitrary value.
 
 ## Installation
 
-Python 3.9 or newer. The package is not on PyPI; install it from GitHub:
+Python 3.10 or newer. The package is not on PyPI; install it from GitHub:
 
 ```bash
 pip install "git+https://github.com/sungmin-park-dev/Linear-Spin-Wave-Theory.git"
 ```
+
+This installs the current `main`. To fix the version, append a tag, e.g.
+`@v0.2.0`; [`CHANGELOG.md`](CHANGELOG.md) lists what changed since.
 
 or from a clone of this repository (needed for the examples and tests):
 
@@ -123,8 +126,11 @@ candidate state is stable.
 ## Deprecated API
 
 The first API, built on `SpinSystem` (`SpinSite`, `Coupling`), `LSWTSolver`,
-`SpinOptimizer`, `EnergyFunction` and `Topology.compute_thermal_Hall`, still
-works in 0.2 and emits a `DeprecationWarning`. It will be removed in 0.3. The
+`SpinOptimizer`, `EnergyFunction`, `LSWTHamiltonian`, `AbstractSolver`, the
+kelvin `Thermodynamics`, `Topology.compute_thermal_Hall` and the classes of
+`spintoolkit.system.lattice`, still works in 0.2 and emits a
+`DeprecationWarning`. It will be removed in 0.3, together with the name
+`regularization="MAGSWT"` (now `"uniform-shift"`). The
 old package name `import lswt` follows the same schedule. New code should use
 `SpinModel`, `SpinState` and `solve_lswt`.
 
@@ -189,7 +195,7 @@ results in research.
 - [Documentation index](docs/README.md)
 - [Package layout](code-space/spintoolkit/README.md) (Korean)
 
-Design notes and the decision log (D01–D67) are in Korean, in
+Design notes and the decision log (D01–D76) are in Korean, in
 `workbench/topics/toolkit-development/`. Earlier snapshots are kept in
 `archive/` and are no longer edited.
 
