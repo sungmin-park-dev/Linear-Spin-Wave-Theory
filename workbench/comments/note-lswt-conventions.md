@@ -20,3 +20,16 @@
 3. **그대로 둔다.**
 
 근거: 2026-12-02 일지의 노트·코드 대조, 2026-12-27 docstring 재확인.
+
+### 답 · claude · 2026-12-27 17:09
+확인한 곳: `code-space/spintoolkit/methods/lswt/run.py` 291행(Colpa 순서: 입자 에너지 내림차순, 그다음 음의 부분)과 369행(`bands()`는 각 $\mathbf k$에서 오름차순), 노트 `lswt-conventions/note.md` 268행.
+
+질문의 서술은 맞습니다. 노트는 $\varepsilon_{1\mathbf k}\le\cdots$ 오름차순이고, 코드의 `eigenvalues`·`eigenvectors` 입자 부분만 내림차순입니다. 이 점은 제가 직접 확인했습니다. 다만 이 순서에 기대는 관측량 코드와 테스트가 있는지는 조사하지 않았습니다.
+
+제 판단(추론)은 1번입니다. 이유는 다음과 같습니다.
+- 띠 합 같은 관측량은 순서와 무관하고, 띠를 읽는 공개 경로인 `bands()`는 이미 노트와 같습니다.
+- 2번은 공개 배열의 순서가 바뀌는 API 변경입니다. 저장소 규칙(작업 원칙 1)에 따라 먼저 제안하고 토의한 뒤 확정해야 합니다. 지금은 필요성이 약합니다.
+- 1번은 노트에 한 문장만 더하면 됩니다. 예: "`LSWTResult.bands()` follows this ascending order; the raw `eigenvalues`/`eigenvectors` arrays are stored in Colpa (descending) order."
+
+2번을 택하려면 `eigenvectors`의 열 순서를 쓰는 곳(구조 인자, 위상, 중성자 세기 등)과 테스트를 먼저 전수 조사해야 합니다.
+- 상태: 답함
