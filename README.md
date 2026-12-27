@@ -123,6 +123,18 @@ candidate state is stable.
 ![Magnetization curve of the square-lattice antiferromagnet at classical and harmonic order](data-space/gallery/10-magnetization-curve.png)
 ![Skyrmion, tetrahedral and 120-degree textures with their solid-angle density](data-space/gallery/05-spin-textures.png)
 
+## Used in
+
+The package grew out of the spin-wave calculations in S. Park, S.-M. Park,
+Y.-T. Oh, H.-Y. Lee and E.-G. Moon, "Spin-orbit-induced instability and
+finite-temperature stabilization of a triangular-lattice supersolid",
+Phys. Rev. B (accepted, 2026), [arXiv:2601.20963](https://arxiv.org/abs/2601.20963).
+
+## Citing
+
+If spin-toolkit helps your work, please cite it with the metadata in
+[`CITATION.cff`](CITATION.cff) (GitHub shows it under "Cite this repository").
+
 ## Deprecated API
 
 The first API, built on `SpinSystem` (`SpinSite`, `Coupling`), `LSWTSolver`,
