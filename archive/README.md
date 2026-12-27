@@ -11,6 +11,8 @@
 | [`government/`](government/) | 옛 GOVERNMENT의 닫힌 이슈·인계 기록, 형식 규칙(frontmatter·이름·폴더 안내)과 서식, map 문서, User-Constitution(원칙은 연구 공통 규칙 6·7번으로 옮김), 2026-10-15에 옮긴 TASK-QUEUE·roadmap·제안 |
 | [`2026-11-11-flow/`](2026-11-11-flow/README.md) | 옛 흐름 점 67개와 그 기록, 끝나지 않은 맡긴 일 8개, 2026-11-11 상태 (옛 `workbench/flow/`, `workbench/tasks/`). 사람이 판단한 것이 없는 기록이라 옮겼고, 새 일은 `workbench/problems/` 아래에서 한다 |
 
+**나중에 더한 것 (2026-12-27).** `2026-11-11-flow/flow/su3.yaml`(「SU3 곱상태와 사슬 변조 검증」, 2026-10-25). 폴더를 옮길 때 다른 맥에만 있어 빠졌던 흐름 점이다. 브랜치 `backup/macbook-2026-11-20`의 `workbench/flow/su3.yaml`을 그대로 가져왔고, 폴더 README의 67개에는 들어 있지 않다. 파일이 가리키는 보고서와 재현 ZIP은 이 저장소에 없다.
+
 ## 옛 경로 → 새 경로 (2026-10-13)
 
 연구 저장소 폴더 표준(research-workspace 결정 "연구 저장소 폴더", 2026-10-13)에 맞춰 옮겼다. 살아 있는 파일(코드, 테스트, README·AGENTS, 노트, 규칙, 열린 할 일)의 경로는 함께 고쳤고, 기록(일지, 코멘트, 결정, 닫힌 기록, 이 폴더 안, `data-space/`)은 그대로 두었다.
