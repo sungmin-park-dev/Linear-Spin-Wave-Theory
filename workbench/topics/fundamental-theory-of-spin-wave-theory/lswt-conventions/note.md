@@ -273,6 +273,8 @@ $$
 
 This label is defined at every momentum, but it does not follow a band through a crossing: at a degeneracy, two labels exchange the branches they follow. A band identity across degeneracies is therefore not defined by the label. Sums over all bands at fixed momentum, such as the zero-point energy and the thermodynamic quantities, do not depend on it. Quantities attached to one band, such as its Berry curvature and Chern number, are defined only for a band separated from the others by a gap on the whole MBZ, or for a group of bands separated from the rest, as in Topological Magnon Quantities in research note *LSWT magnon topology*. The hole entries of $\mathsf E_{\mathbf k}$ follow the labels at $-\mathbf k$.
 
+In the package `spintoolkit`, `LSWTResult.bands()` returns the energies in this ascending order. The arrays `eigenvalues` and `eigenvectors` of the same result store the particle entries in descending order, so that column $p\le N_{\mathrm{sub}}$ belongs to band $n=N_{\mathrm{sub}}+1-p$, and the hole entries in the ascending order used here.
+
 ## Conventions Not Yet Fixed
 
 The following convention is used throughout but awaits acceptance. Reserving a symbol does not establish the associated physical definition.
